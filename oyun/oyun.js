@@ -1,0 +1,1004 @@
+'use strict';
+// Seken Nota — dikey dilim. Oyunun ilk iki bölümü, "gerçek oyun" sunumuyla:
+// başlık ekranı → bölüm haritası → bölüm (tanıtım kartı, efektler, kazanma ekranı) → ödül.
+// Kurallar ve simülasyon ../izgara/core.js'ten (SN) gelir.
+
+const W = 420, H = 780;
+const LEVELS = window.SN_LEVELS, SONGS = window.SN_SONGS, SONG = window.SN_SONG;
+const FREQ = { Do: 261.63, Re: 293.66, Mi: 329.63, Fa: 349.23, Sol: 392.0, La: 440.0, Si: 493.88 };
+const COL = { Do: '#ff6b6b', Re: '#ffa94d', Mi: '#ffd43b', Fa: '#69db7c', Sol: '#4dabf7', La: '#b197fc', Si: '#f783ac' };
+const GOLD = '#ffd43b', TEXT = '#f1efff', MUTED = '#9d97c7';
+
+// ---------- Kayıt ----------
+const KEY = 'sekenNota.dilim.v1';
+let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {} }; })();
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const unlocked = i => i === 0 || !!save.best[LEVELS[i - 1].id];
+const totalStars = () => LEVELS.reduce((a, l) => a + (save.best[l.id] ? save.best[l.id].stars : 0), 0);
+
+// ---------- Ses ----------
+let AC = null, master = null;
+function ac() {
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+    // hafif yankı: geri beslemeli gecikme
+    const d = AC.createDelay(), fb = AC.createGain(), wet = AC.createGain(), lp = AC.createBiquadFilter();
+    d.delayTime.value = 0.23; fb.gain.value = 0.32; wet.gain.value = 0.22; lp.type = 'lowpass'; lp.frequency.value = 2400;
+    master.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(AC.destination);
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+let voices = [];
+function tone(type, f, vol, attack, decay, when = 0) {
+  const a = ac(), t = a.currentTime + Math.max(0, when);
+  const g = a.createGain(); g.connect(master);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+  const o = a.createOscillator(); o.type = type; o.frequency.value = f; o.connect(g);
+  o.start(t); o.stop(t + decay + 0.05);
+  voices.push(g);
+}
+function playNote(f, vol = 0.42, when = 0) {           // müzik kutusu / marimba
+  tone('sine', f, vol, 0.004, 1.3, when);
+  tone('sine', f * 4, vol * 0.2, 0.002, 0.18, when);
+  tone('triangle', f * 2, vol * 0.1, 0.003, 0.5, when);
+}
+const playShatter = when => { [2600, 3400, 4100, 5300].forEach((f, i) => tone('square', f, 0.03, 0.001, 0.12 + i * 0.03, when + i * 0.018)); tone('sawtooth', 90, 0.1, 0.005, 0.2, when); };
+const playBuzz = when => { tone('sawtooth', 98, 0.1, 0.01, 0.3, when); tone('sawtooth', 104, 0.08, 0.01, 0.3, when); };
+const playKnock = when => tone('triangle', 150, 0.16, 0.002, 0.08, when);
+const playClick = (when = 0) => tone('square', 1900, 0.02, 0.001, 0.03, when);
+const playPop = (when = 0) => { tone('sine', 660, 0.12, 0.002, 0.09, when); tone('sine', 990, 0.06, 0.002, 0.07, when + 0.03); };
+const playStar = (i, when = 0) => { playNote(FREQ.Do * [2, 2.5, 3][i], 0.3, when); tone('sine', FREQ.Do * [4, 5, 6][i], 0.06, 0.002, 0.6, when); };
+function silence() { voices.forEach(g => { try { g.disconnect(); } catch (e) {} }); voices = []; }
+function playPad(freqs, when, dur, vol = 0.05) {         // ödül eşliği: yumuşak akor
+  freqs.forEach(f => { tone('triangle', f, vol, 0.08, dur, when); tone('sine', f / 2, vol * 0.8, 0.05, dur, when); });
+}
+
+// ---------- Tuval ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let scale = 1;
+function resize() {
+  scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
+  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+const circle = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
+const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+const back = k => { k = Math.min(1, Math.max(0, k)); const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function shade(hex, k) {                                 // k<0 koyulaştır, k>0 açar
+  const n = parseInt(hex.slice(1), 16), t = k < 0 ? 0 : 255, p = Math.abs(k);
+  const f = v => Math.round(v + (t - v) * p);
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+function text(s, x, y, size, col, weight = 600, align = 'center') {
+  ctx.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; ctx.fillStyle = col; ctx.textAlign = align; ctx.fillText(s, x, y);
+}
+
+// tıklanabilir bölgeler: her karede yeniden kurulur; modal açılınca alttakiler silinir
+let regions = [];
+const region = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
+const modal = fn => { regions = []; region(0, 0, W, H, fn || (() => {})); };
+
+// ---------- Arka plan: yıldızlı gece ----------
+const STARS = Array.from({ length: 110 }, (_, i) => ({ x: (i * 97.13) % W, y: (i * 151.7 + i * i * 3.1) % H, r: 0.4 + ((i * 7) % 10) / 9, p: i * 1.37 }));
+function drawSky(now, dim = 0) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1a1340'); g.addColorStop(0.55, '#120e2c'); g.addColorStop(1, '#0a0818');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const t = now / 1000;
+  STARS.forEach(s => {
+    const a = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.3 + s.p))) * (1 - dim);
+    ctx.globalAlpha = a; circle(s.x, s.y, s.r); ctx.fillStyle = '#fff'; ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+// beş köşeli yıldız
+function star(x, y, r, fill, stroke) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+  }
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+// ---------- Parçacıklar ----------
+let parts = [];
+function burst(x, y, col, n = 14, speed = 160) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.8);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, age: 0, col, r: 2 + Math.random() * 2.5 });
+  }
+  parts.push({ ring: true, x, y, col, age: 0, life: 0.45 });
+}
+function drawParts(dt) {
+  parts = parts.filter(p => (p.age += dt) < p.life);
+  parts.forEach(p => {
+    const k = p.age / p.life;
+    ctx.globalAlpha = 1 - k;
+    if (p.ring) { circle(p.x, p.y, 10 + k * 46); ctx.strokeStyle = p.col; ctx.lineWidth = 3 * (1 - k) + 0.5; ctx.stroke(); }
+    else {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.vx *= 0.98;
+      circle(p.x, p.y, p.r * (1 - k * 0.6)); ctx.fillStyle = p.col; ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Sahne yönetimi ----------
+let scene = 'title', fade = null;
+function go(fn) {                                        // karartarak sahne değiştir
+  if (fade) return;
+  fade = { start: performance.now(), fn, done: false };
+}
+function drawFade(now) {
+  if (!fade) return;
+  const t = (now - fade.start) / 1000, D = 0.28;
+  if (t >= D && !fade.done) { fade.done = true; fade.fn(); }
+  const a = t < D ? t / D : 1 - (t - D) / D;
+  if (t > D * 2) { fade = null; return; }
+  ctx.fillStyle = `rgba(8,6,20,${Math.max(0, Math.min(1, a))})`; ctx.fillRect(0, 0, W, H);
+}
+
+// ================= BAŞLIK =================
+function drawTitle(now) {
+  drawSky(now);
+  const t = now / 1000;
+  // logo
+  ctx.save(); ctx.shadowColor = '#b197fc'; ctx.shadowBlur = 24;
+  text('Seken', W / 2, 210, 64, TEXT, 800);
+  text('Nota', W / 2, 276, 64, GOLD, 800);
+  ctx.restore();
+  text('topu yönlendir · melodiyi çal', W / 2, 312, 15, MUTED, 500);
+  // nota kareleri üstünde seken top
+  const notes = ['Do', 'Re', 'Mi', 'Fa', 'Sol'], s = 52, x0 = W / 2 - s * 2.5, y0 = 440;
+  const per = 0.42, ph = t / per, i = Math.floor(ph) % 5, f = ph - Math.floor(ph);
+  notes.forEach((n, k) => {
+    const hit = k === i && f < 0.25, lift = hit ? 4 * (1 - f / 0.25) : 0;
+    rr(x0 + k * s + 4, y0 + 4 + lift, s - 8, s - 8, 12); ctx.fillStyle = shade(COL[n], -0.45); ctx.fill();
+    rr(x0 + k * s + 4, y0 + lift, s - 8, s - 8, 12); ctx.fillStyle = hit ? shade(COL[n], 0.3) : COL[n]; ctx.fill();
+    text(n, x0 + k * s + s / 2, y0 + s / 2 + 1 + lift, 15, '#1b1530', 700);
+  });
+  const bx = x0 + (i + f) * s + s / 2, by = y0 - 18 - Math.sin(f * Math.PI) * 46;
+  ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 18; circle(bx, by, 9); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  // başla düğmesi
+  const pulse = 1 + Math.sin(t * 3) * 0.03;
+  ctx.save(); ctx.translate(W / 2, 590); ctx.scale(pulse, pulse);
+  bigButton(-110, -32, 220, 64, 'Başla', GOLD);
+  ctx.restore();
+  region(W / 2 - 110, 558, 220, 64, () => { ac(); playPop(); go(() => { mapSong = currentSong(); scene = 'map'; }); });
+  text(`${SONGS.length} şarkı · ${LEVELS.length} bölüm · prototip`, W / 2, H - 28, 12, '#5d5788', 500);
+}
+function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
+  rr(x, y + 5, w, h, h / 2); ctx.fillStyle = shade(col, -0.45); ctx.fill();
+  rr(x, y, w, h, h / 2); ctx.fillStyle = col; ctx.fill();
+  rr(x + 8, y + 5, w - 16, h * 0.35, h / 4); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
+  text(label, x + w / 2, y + h / 2 + 8, 24, tcol, 800);
+}
+
+// ================= HARİTA =================
+// Her şarkı bir sayfa (bölge); oklarla şarkılar arasında gezilir.
+const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d' };
+const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
+const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
+const songOpen = si => si === 0 || songDone(SONGS[si - 1].id);
+let mapSong = 0, mapSlide = 0;
+function currentSong() {                                   // ilk bitmemiş şarkı
+  const i = SONGS.findIndex(s => !songDone(s.id));
+  return i < 0 ? SONGS.length - 1 : i;
+}
+function nodePos(k, n) {                                   // aşağıdan yukarı zikzak
+  const y = 640 - k * (n > 1 ? 440 / (n - 1) : 0);
+  const x = n === 1 ? W / 2 : [210, 120, 290, 150, 270][k % 5];
+  return [x, y];
+}
+function drawMap(now) {
+  const t = now / 1000, s = SONGS[mapSong], hue = SONG_HUE[s.id] || '#b197fc', open = songOpen(mapSong);
+  drawSky(now);
+  // bölge rengi: hafif bir ışıma
+  const g = ctx.createRadialGradient(W / 2, 420, 20, W / 2, 420, 380);
+  g.addColorStop(0, hue + '22'); g.addColorStop(1, hue + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(mapSlide * 60, 0); ctx.globalAlpha = 1 - Math.abs(mapSlide);
+  mapSlide *= 0.8; if (Math.abs(mapSlide) < 0.01) mapSlide = 0;
+  text(s.title, W / 2, 112, 28, TEXT, 800);
+  text(`Şarkı ${mapSong + 1}/${SONGS.length}`, W / 2, 138, 14, hue, 700);
+  const lvls = songLevels(s.id), n = lvls.length;
+  const pts = lvls.map((_, k) => nodePos(k, n));
+  ctx.save(); ctx.setLineDash([2, 10]); ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff30';
+  ctx.beginPath(); pts.forEach(([x, y], i) => {
+    if (!i) ctx.moveTo(x, y); else { const [px, py] = pts[i - 1]; ctx.bezierCurveTo(px, py - 60, x, y + 60, x, y); }
+  }); ctx.stroke(); ctx.restore();
+  const cur = LEVELS.findIndex((l, i) => unlocked(i) && !save.best[l.id]);
+  lvls.forEach(({ l, i }, k) => {
+    const [x, y] = pts[k], op = unlocked(i), best = save.best[l.id];
+    const bob = i === cur ? Math.sin(t * 3) * 4 : 0, r = 32;
+    if (i === cur) { circle(x, y + bob, r + 10 + Math.sin(t * 3) * 3); ctx.fillStyle = '#ffd43b22'; ctx.fill(); }
+    circle(x, y + 6 + bob, r); ctx.fillStyle = op ? shade(best ? GOLD : hue, -0.5) : '#1d1838'; ctx.fill();
+    circle(x, y + bob, r); ctx.fillStyle = op ? (best ? GOLD : hue) : '#2a2450'; ctx.fill();
+    if (op) text(String(i + 1), x, y + bob + 10, 26, '#1b1530', 800);
+    else text('🔒', x, y + 8, 20, '#fff', 500);
+    text(l.title, x, y + r + (best ? 40 : 22), 12, op ? '#cfc9f2' : '#4d4778', 600);
+    if (best) for (let q = 0; q < 3; q++) star(x - 20 + q * 20, y + r + 16, 8, q < best.stars ? (best.assisted ? '#8d88ad' : GOLD) : '#3a3360');
+    if (l.isNew && op && !best) { rr(x + 16, y - r - 6, 44, 18, 9); ctx.fillStyle = GOLD; ctx.fill(); text('YENİ', x + 38, y - r + 7, 10, '#1b1530', 800); }
+    if (op && !fade) region(x - r, y - r, r * 2, r * 2, () => { playPop(); go(() => startLevel(i)); });
+    if (i === cur) text('▼', x, y - 48 + Math.sin(t * 4) * 5, 20, GOLD, 800);
+  });
+  if (!open) {
+    rr(50, 330, W - 100, 90, 20); ctx.fillStyle = '#0c0a1ee0'; ctx.fill();
+    text('🔒 Kilitli', W / 2, 365, 20, TEXT, 800);
+    text(`Önce "${SONGS[mapSong - 1].title}" şarkısını bitir`, W / 2, 395, 14, MUTED, 600);
+  }
+  ctx.restore();
+  // şarkı bitince tamamını dinle
+  if (songDone(s.id)) {
+    rr(W / 2 - 92, 698, 184, 46, 23); ctx.fillStyle = '#ffffff14'; ctx.fill();
+    text('🎵 Şarkıyı dinle', W / 2, 727, 16, GOLD, 700);
+    region(W / 2 - 92, 698, 184, 46, () => { playPop(); go(() => startReward(s.id, false)); });
+  }
+  // üst çubuk
+  roundIcon(36, 39, 18, '‹', () => go(() => { scene = 'title'; }));
+  rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = '#ffffff12'; ctx.fill();
+  star(W - 84, 39, 10, GOLD); text(`${totalStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700);
+  // şarkılar arası oklar + noktalar
+  if (mapSong > 0) roundIcon(34, 420, 22, '‹', () => { mapSong--; mapSlide = -1; playClick(); });
+  if (mapSong < SONGS.length - 1) roundIcon(W - 34, 420, 22, '›', () => { mapSong++; mapSlide = 1; playClick(); });
+  SONGS.forEach((so, k) => {
+    circle(W / 2 + (k - (SONGS.length - 1) / 2) * 16, 166, k === mapSong ? 5 : 3.5);
+    ctx.fillStyle = k === mapSong ? hue : songDone(so.id) ? GOLD : '#4d4778'; ctx.fill();
+  });
+}
+function roundIcon(x, y, r, label, fn, col = '#ffffff18') {
+  circle(x, y, r); ctx.fillStyle = col; ctx.fill();
+  text(label, x, y + r * 0.4, r * 1.2, TEXT, 700);
+  region(x - r, y - r, r * 2, r * 2, fn);
+}
+
+// ================= BÖLÜM =================
+let li = 0, LV = null, G = null, mirrors = {}, placedAt = {}, pv = null;
+let mode = 'edit', run = null, win = null, banner = null, intro = null, listen = null;
+let flashes = {}, shake = 0, cs = 60, ox = 0, oy = 0, enterAt = 0;
+const used = () => Object.keys(mirrors).length;
+// ---- Sis (Usta Turu): yol yalnızca ilk dönüşe (ayna/sekme) kadar görünür, rozet ve uyarı yok.
+// Her ▶ bir deneme; yıldızlar deneme sayısından. Tam önizleme opsiyonel yardım (ödüllü reklam) → gri yıldız.
+let lastRun = null, tries = 0;                         // tries: bu girişteki deneme sayısı                                   // sisli bölümde son başarısız denemenin yolu
+const fogOn = () => !!LV && !!LV.fog && !save.assisted[LV.id];
+function fogSteps(steps) {
+  const out = [];
+  for (const st of steps) { out.push(st); if (st.t > 0 && (st.turn || st.bounce)) break; }
+  return out;
+}
+LEVELS.forEach(l => { if (l.fog && save.best[l.id] && !save.best[l.id].fog) delete save.best[l.id]; });
+persist();
+// İki Ses: VS = her top için {lv, g} görünümü (core.views); pvs = her topun önizlemesi, pv = 1. top
+let VS = [], pvs = [];
+const GOLD2 = '#ffc94d';
+const duet = () => VS.length > 1;
+const ballName = b => (b ? 'Altın top' : 'Beyaz top');
+const refresh = () => { pvs = VS.map(v => SN.simulate(v.lv, v.g, mirrors)); pv = pvs[0]; };
+
+function startLevel(i) {
+  scene = 'game'; li = i; LV = LEVELS[i]; G = SN.parse(LV); VS = SN.views(LV, G);
+  mirrors = {}; placedAt = {}; tries = 0;          // yalnızca sabit (gri) aynalar başta yerinde
+  mode = 'edit'; run = null; win = null; banner = null; listen = null; flashes = {}; parts = [];
+  cs = Math.floor(Math.min(66, (W - 40) / G.cols, (H - 190 - 170) / G.rows));
+  ox = Math.round((W - cs * G.cols) / 2); oy = 186 + Math.round(((H - 190 - 170) - cs * G.rows) / 2);
+  refresh(); lastRun = null;
+  enterAt = performance.now();
+  intro = save.best[LV.id] ? null : { at: performance.now() };   // ilk girişte tanıtım kartı
+  if (!intro) setTimeout(playTarget, 350);
+}
+const toMap = () => { mapSong = Math.max(0, SONGS.findIndex(x => x.id === LV.song)); scene = 'map'; };
+const cx = c => ox + (c + 0.5) * cs, cy = r => oy + (r + 0.5) * cs;
+
+function playTarget() {
+  if (mode === 'play') return;
+  silence(); ac();
+  const spb = 60 / LV.tempo, parts = LV.parts || [{ notes: LV.notes, beats: LV.beats, delay: 0 }];
+  const times = parts.map(() => []); let end = 0;
+  parts.forEach((p, b) => {
+    let t = 0.05 + p.delay * spb;
+    p.notes.forEach((n, i) => { times[b].push(t); playNote(FREQ[n], b ? 0.3 : 0.42, t); t += (p.beats[i] || 1) * spb; });
+    end = Math.max(end, t);
+  });
+  listen = { start: performance.now(), times: times[0], times2: times[1] || [], end };
+}
+
+const SET = () => LV.mirrorSet || ['/', '\\'];
+function tapCell(r, c) {
+  if (!SN.placeable(G, r, c)) { if (G.cells[r][c].fixed) showBanner('Bu ayna sabit', MUTED); return; }
+  const k = r + ',' + c, m = mirrors[k];
+  if (!m) {
+    if (used() >= LV.mirrors) { showBanner('Ayna kalmadı · birine dokunup kaldırabilirsin', '#ffa94d'); return; }
+    mirrors[k] = SET()[0]; placedAt[k] = performance.now(); playPop();
+  } else {
+    const i = SET().indexOf(m);
+    if (i + 1 < SET().length) { mirrors[k] = SET()[i + 1]; placedAt[k] = performance.now(); playClick(); }
+    else { delete mirrors[k]; playClick(); tone('sine', 420, 0.07, 0.002, 0.08); }
+  }
+  win = null; lastRun = null; refresh();
+
+}
+function showBanner(msg, col = TEXT, dur = 1.8) { banner = { msg, col, at: performance.now(), dur }; }
+
+// ---------- Oynatma ----------
+function startRun() {
+  if (mode === 'play') { silence(); mode = 'edit'; run = null; return; }
+  silence(); ac(); win = null; banner = null; listen = null;
+  if (LV.fog) tries++;
+  const resAll = VS.map(v => SN.simulate(v.lv, v.g, mirrors)), res = resAll[0], SPB = 60 / LV.tempo, lead = 0.35;
+  let off = resAll.map(() => 0);                      // her topun kalkış gecikmesi (adım)
+  if (resAll.length > 1) {
+    const first = resAll.map(r => (r.hits.length ? r.hits[0].t : 0));
+    const want = resAll.map((r, b) => first[0] + LV.parts[b].delay - first[b]);
+    const mn = Math.min(...want); off = want.map(x => x - mn);
+  }
+  resAll.forEach((r, b) => r.steps.forEach(s => {
+    const when = lead + (off[b] + s.t) * SPB;
+    if (s.hit !== undefined) { const h = r.hits[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when); if (!h.ok) playBuzz(when); }
+    if (s.broken) playShatter(when);
+    if (s.bounce) playKnock(when - SPB / 2 + 0.02);
+    else if (s.turn && s.hit === undefined) playClick(when);
+  }));
+  const endSteps = Math.max(...resAll.map((r, b) => off[b] - off[0] + r.steps.length - 1));
+  run = { res, resAll, off, spb: SPB, start: performance.now() + (lead + off[0] * SPB) * 1000, end: endSteps * SPB + 0.5, last: -1, last2: -1 };
+  mode = 'play'; flashes = {};
+}
+function finishRun() {
+  let res = run.res, lvv = LV; const resAll = run.resAll; mode = 'edit'; run = null;
+  if (resAll.length > 1) {
+    const bad = resAll.findIndex(r => r.outcome !== 'ok');
+    if (bad >= 0) { showBanner(`${ballName(bad)}: ${failText(resAll[bad], VS[bad].lv)}`, '#ff8787', 2.6); return; }
+    const qb = resAll.findIndex((r, b) => !SN.rhythm(VS[b].lv, r, LV.tempo).ok);   // ritmi tutmayan top (ipucu için)
+    if (qb > 0) { res = resAll[qb]; lvv = VS[qb].lv; }
+  }
+  const q0 = res.outcome === 'ok' ? SN.rhythm(lvv, res, LV.tempo) : null;
+  if (LV.fog && q0 && !q0.ok) {                     // sisli bölümde ritimsiz bitiş = başarısız deneme
+    showBanner(`Ritim tutmadı: ${rhythmTip(q0, res)}`, '#ff8787', 3);
+    if (fogOn()) lastRun = res.steps;
+    return;
+  }
+  if (res.outcome === 'ok') {
+    const q = q0, u = used();
+    // sisli bölüm: yıldızlar bu girişteki deneme sayısından; ilk çözümün deneme sayısı ayrıca saklanır (sıralama için)
+    const assisted = !!save.assisted[LV.id];
+    const wasDone = songDone(LV.song), old = save.best[LV.id], first = !old;
+    const st = LV.fog ? [true, tries <= 3, tries === 1] : [true, !LV.rhythm || q.ok, u <= LV.par];
+    if (LV.fog && first && !assisted) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
+    const stars = st.filter(Boolean).length;
+    if (!old || stars > old.stars || (old.assisted && !assisted)) { save.best[LV.id] = { stars, fog: !!LV.fog, assisted }; }
+    persist();
+    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0 };
+    // kazanma fanfarı
+    const a = 0.0;
+    ['Do', 'Mi', 'Sol'].forEach((n, i) => playNote(FREQ[n] * 2, 0.22, a + i * 0.08));
+  } else {
+    showBanner(failText(res), '#ff8787', 2.4);
+    if (fogOn()) lastRun = res.steps;
+  }
+}
+function failText(res, L2 = LV) {
+  if (res.outcome === 'wrong') {
+    const n = res.hits.length, h = res.hits[n - 1];
+    return `${n}. nota ${L2.notes[n - 1]} olmalıydı, ${h.note} çaldı`;
+  }
+  if (res.outcome === 'stuck') return 'Top sıkıştı';
+  if (res.outcome === 'broken') return 'Top aynanın kenarına çarpıp kırıldı';
+  return res.hits.length ? `Melodi yarım kaldı: ${res.got}/${L2.notes.length} nota` : 'Top hiçbir notaya uğramadı';
+}
+function rhythmTip(q, res, L2 = LV) {
+  const i = q.okEach.findIndex(x => !x);
+  if (i < 0) return '';
+  const need = L2.beats[i], got = res.gaps[i];
+  return `${L2 !== LV ? 'Altın top: ' : ''}${L2.notes[i]} → ${L2.notes[i + 1]} arası ${need} kare olmalı (sende ${got})`;
+}
+
+// ---------- Bölüm çizimi ----------
+function ballPos(steps, t, SPB) {
+  const i = Math.floor(t / SPB), f = t / SPB - i;
+  if (i >= steps.length - 1) { const s = steps[steps.length - 1]; return { x: cx(s.c), y: cy(s.r) }; }
+  const a = steps[i], b = steps[i + 1];
+  if (b.bounce) { const k = (f < 0.5 ? f : 1 - f) * cs; return { x: cx(a.c) + b.bx * k, y: cy(a.r) + b.by * k }; }
+  return { x: cx(a.c) + (cx(b.c) - cx(a.c)) * f, y: cy(a.r) + (cy(b.r) - cy(a.r)) * f };
+}
+function pathPoints(steps, upto = steps.length - 1) {
+  const pts = [];
+  for (let i = 0; i <= upto && i < steps.length; i++) {
+    const s = steps[i];
+    if (s.bounce) { pts.push({ x: cx(s.c) + s.bx * cs * 0.4, y: cy(s.r) + s.by * cs * 0.4 }); pts.push({ x: cx(s.c), y: cy(s.r) }); }
+    else pts.push({ x: cx(s.c), y: cy(s.r) });
+  }
+  return pts;
+}
+function polyline(pts) { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); }
+
+function drawMirror(r, c, m, now, fixed) {
+  const k = r + ',' + c, pa = placedAt[k], s = pa ? back((now - pa) / 260) : 1;
+  const x = cx(c), y = cy(r), L = cs * 0.34 * s;
+  const [ax, ay, bx, by] = m === '/' ? [-L, L, L, -L] : m === '\\' ? [-L, -L, L, L] : m === '|' ? [0, -L * 1.25, 0, L * 1.25] : [-L * 1.25, 0, L * 1.25, 0];
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = '#00000066'; ctx.lineWidth = 11;
+  ctx.beginPath(); ctx.moveTo(x + ax, y + ay + 3); ctx.lineTo(x + bx, y + by + 3); ctx.stroke();
+  ctx.shadowColor = fixed ? 'transparent' : '#bfe6ff'; ctx.shadowBlur = 12;
+  const g = ctx.createLinearGradient(x - L, y - L, x + L, y + L);
+  g.addColorStop(0, fixed ? '#8d88ad' : '#ffffff'); g.addColorStop(1, fixed ? '#5d5788' : '#a5d8ff');
+  ctx.strokeStyle = g; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(x + ax, y + ay); ctx.lineTo(x + bx, y + by); ctx.stroke();
+  ctx.restore();
+}
+
+function drawGame(now, dt) {
+  drawSky(now, 0.4);
+  const res = mode === 'play' ? run.res : pv;
+  const t = mode === 'play' ? (now - run.start) / 1000 : 0;
+  const curStep = mode === 'play' ? Math.floor(t / run.spb) : -1;
+
+  // oynatırken yeni adım: kare parlaması + parçacık + sarsıntı
+  if (mode === 'play' && curStep > run.last) {
+    for (let s = run.last + 1; s <= curStep && s < res.steps.length; s++) {
+      if (s < 0) continue;
+      const st = res.steps[s];
+      if (st.hit !== undefined) {
+        const h = res.hits[st.hit];
+        flashes[st.r + ',' + st.c] = { at: now, ok: h.ok };
+        burst(cx(st.c), cy(st.r), h.ok ? COL[h.note] : '#ff4d4f', h.ok ? 14 : 22);
+        if (!h.ok) shake = 1;
+      }
+      if (st.broken) { burst(cx(st.c), cy(st.r), '#d0ebff', 26, 220); shake = 1; }
+    }
+    run.last = curStep;
+  }
+  const t2 = mode === 'play' && run.resAll.length > 1 ? t + (run.off[0] - run.off[1]) * run.spb : 0;
+  if (mode === 'play' && run.resAll.length > 1) {
+    const r2 = run.resAll[1], c2 = Math.floor(t2 / run.spb);
+    for (let s = run.last2 + 1; s <= c2 && s < r2.steps.length; s++) {
+      if (s < 0) continue;
+      const st = r2.steps[s];
+      if (st.hit !== undefined) { const h = r2.hits[st.hit]; flashes[st.r + ',' + st.c] = { at: now, ok: h.ok }; burst(cx(st.c), cy(st.r), h.ok ? COL[h.note] : '#ff4d4f', h.ok ? 12 : 22); if (!h.ok) shake = 1; }
+      if (st.broken) { burst(cx(st.c), cy(st.r), GOLD2, 26, 220); shake = 1; }
+    }
+    run.last2 = Math.max(run.last2, c2);
+  }
+
+  ctx.save();
+  if (shake > 0) { ctx.translate((Math.random() - 0.5) * 12 * shake, (Math.random() - 0.5) * 12 * shake); shake = Math.max(0, shake - dt * 3); }
+
+  // ---- üst çubuk ----
+  roundIcon(34, 38, 18, '‹', () => { silence(); go(toMap); });
+  text(LV.title, W / 2, 36, 20, TEXT, 800);
+  text(`${SONG[LV.song].title} · ${li + 1}. bölüm${LV.fast ? ' · ⚡ hızlı top' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
+  // ayna sayacı
+  const left = LV.mirrors - used();
+  rr(W - 70, 22, 54, 34, 17); ctx.fillStyle = '#ffffff14'; ctx.fill();
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = left ? '#d0ebff' : '#4d4778';
+  ctx.beginPath(); ctx.moveTo(W - 59, 47); ctx.lineTo(W - 47, 31); ctx.stroke(); ctx.restore();
+  text(String(left), W - 30, 45, 17, left ? TEXT : '#ff8787', 800);
+
+  // ---- melodi şeridi: boşluklar ritimle orantılı ----
+  const fog = mode === 'edit' && fogOn();
+  if (duet()) drawDuet(now, mode === 'play' ? run.resAll : pvs, t, t2);
+  else drawMelody(now, fog ? { hits: [], gaps: [], steps: [], outcome: 'fog', got: 0 } : res);
+
+  // ---- ızgara ----
+  rr(ox - 10, oy - 10, cs * G.cols + 20, cs * G.rows + 20, 18); ctx.fillStyle = '#ffffff0a'; ctx.fill();
+  const q = SN.rhythm(LV, res, LV.tempo);
+  for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) drawCell(r, c, now);
+
+  // önizleme yolu: akan noktalar
+  if (fog && lastRun) {                                       // son denemede topun gerçek yolu (soluk kırmızı)
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#ff878755'; ctx.lineWidth = 4;
+    polyline(pathPoints(lastRun)); ctx.stroke(); ctx.restore();
+  }
+  const pts = mode === 'play' ? pathPoints(res.steps, curStep) : pathPoints(fog ? fogSteps(res.steps) : res.steps);
+  if (pts.length > 1) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (mode === 'play') { ctx.strokeStyle = '#ffffff26'; ctx.lineWidth = 5; polyline(pts); ctx.stroke(); }
+    else {
+      ctx.setLineDash([0.1, 11]); ctx.lineDashOffset = -now / 40; ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = 4.5;
+      polyline(pts); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) {
+    const k = G.cells[r][c], m = k.fixed || mirrors[r + ',' + c];
+    if (m) drawMirror(r, c, m, now, !!k.fixed);
+  }
+  if (duet()) drawBall2(now, t2);
+  // önizlemede nota sırası rozetleri
+  if (mode === 'edit' && !fog) {
+    const count = {}, seen = {};
+    res.hits.forEach(h => { const k = h.r + ',' + h.c; count[k] = (count[k] || 0) + 1; });
+    res.hits.forEach((h, i) => {
+      const key = h.r + ',' + h.c, j = seen[key] = (seen[key] || 0) + 1;
+      const bx = ox + h.c * cs + cs - 12 - (count[key] - j) * 16, by = oy + h.r * cs + 12;
+      circle(bx, by, 8); ctx.fillStyle = h.ok ? '#2f9e44' : '#e03131'; ctx.fill();
+      text(String(i + 1), bx, by + 4, 11, '#fff', 700);
+    });
+  }
+
+  const lastStep = res.steps[res.steps.length - 1];
+  if (mode === 'edit' && !fog && lastStep && lastStep.broken) { const x = cx(lastStep.c), y = cy(lastStep.r); circle(x, y, 12); ctx.fillStyle = '#e03131'; ctx.fill(); text('✕', x, y + 5, 15, '#fff', 800); }
+  if (fog && pts.length > 1) { const e = pts[pts.length - 1]; circle(e.x, e.y, 11); ctx.fillStyle = '#0c0a1ecc'; ctx.fill(); text('?', e.x, e.y + 5, 14, '#cfc9f2', 800); }
+  // top
+  let bp;
+  if (mode === 'play') bp = ballPos(res.steps, Math.max(0, t), run.spb);
+  else { const s = G.start, bob = Math.sin(now / 300) * 2; bp = { x: cx(s.c), y: cy(s.r) + bob }; }
+  if (mode === 'play') {                                     // kuyruk
+    for (let k = 1; k <= 6; k++) {
+      const p = ballPos(res.steps, Math.max(0, t - k * 0.03), run.spb);
+      ctx.globalAlpha = 0.25 * (1 - k / 7); circle(p.x, p.y, cs * 0.15 * (1 - k / 9)); ctx.fillStyle = '#d0ebff'; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.save(); ctx.shadowColor = '#d0ebff'; ctx.shadowBlur = 20;
+  circle(bp.x, bp.y, cs * 0.16); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  circle(bp.x - cs * 0.05, bp.y - cs * 0.05, cs * 0.05); ctx.fillStyle = '#ffffffcc'; ctx.fill();
+
+  if (!win) drawParts(dt);
+  ctx.restore();
+
+  if (mode === 'play' && t >= run.end) finishRun();
+
+  // ---- durum satırı ----
+  const sy = oy + cs * G.rows + 36;
+  if (banner) {
+    const k = (now - banner.at) / 1000 / banner.dur;
+    if (k > 1) banner = null;
+    else { ctx.globalAlpha = Math.min(1, (1 - k) * 4, k * 12); rr(24, sy - 22, W - 48, 34, 17); ctx.fillStyle = '#00000088'; ctx.fill(); text(banner.msg, W / 2, sy + 1, 15, banner.col, 700); ctx.globalAlpha = 1; }
+  } else if (fog) {
+    text(`🌫 Sis · yol ilk aynadan sonra görünmez · ${tries + 1}. deneme`, W / 2, sy, 13, MUTED, 600);
+    rr(W / 2 - 104, sy + 14, 208, 30, 15); ctx.fillStyle = '#ffffff12'; ctx.fill();
+    text('👁 Tam önizleme (reklam)', W / 2, sy + 34, 13, '#cfc9f2', 700);
+    region(W / 2 - 104, sy + 14, 208, 30, () => { save.assisted[LV.id] = true; persist(); playPop(); showBanner('Önizleme açıldı · bu bölümün yıldızları gri', '#cfc9f2'); });
+  } else if (mode === 'edit' && duet()) {
+    const bad = pvs.findIndex(r => r.outcome !== 'ok');
+    let msg, col;
+    if (bad < 0) {
+      const ok = pvs.every((r, b) => SN.rhythm(VS[b].lv, r, LV.tempo).ok);
+      msg = ok ? 'İki top da hazır · ritim tam' : 'İki melodi tamam · ritim tutmuyor'; col = ok ? '#8ce99a' : '#ffd43b';
+      if (ok && used() <= LV.par) msg += ' · ★★★';
+    } else {
+      const r = pvs[bad], L2 = VS[bad].lv;
+      msg = ballName(bad) + ': ' + (r.outcome === 'wrong' ? `${r.hits.length}. notada ${r.hits[r.hits.length - 1].note} çalacak, ${L2.notes[r.hits.length - 1]} lazım`
+        : r.outcome === 'broken' ? 'aynanın kenarına çarpıp kırılacak' : `${r.got}/${L2.notes.length} nota yolda`);
+      col = r.outcome === 'wrong' || r.outcome === 'broken' ? '#ffa8a8' : MUTED;
+    }
+    text(msg, W / 2, sy, 14, col, 600);
+  } else if (mode === 'edit' && !(li === 0 && !win && !intro)) {
+    let msg, col;
+    if (res.outcome === 'ok') {
+      const st = 1 + (q.ok ? 1 : 0) + (used() <= LV.par ? 1 : 0);
+      msg = q.ok ? 'Yol hazır · ritim tam' : 'Melodi tamam · ritim tutmuyor'; col = q.ok ? '#8ce99a' : '#ffd43b';
+      if (st === 3) msg += ' · ★★★';
+    } else if (res.outcome === 'wrong') { const n = res.hits.length; msg = `${n}. notada ${res.hits[n - 1].note} çalacak, ${LV.notes[n - 1]} lazım`; col = '#ffa8a8'; }
+    else if (res.outcome === 'broken') { msg = 'Top bir aynanın kenarına çarpıp kırılacak'; col = '#ffa8a8'; }
+    else { msg = `${res.got}/${LV.notes.length} nota yolda`; col = MUTED; }
+    text(msg, W / 2, sy, 14, col, 600);
+  }
+
+  // ---- alt düğmeler ----
+  const byy = H - 70;
+  const playing = mode === 'play';
+  smallButton(80, byy, 30, '🎧', 'Dinle', () => playTarget(), playing);
+  smallButton(W - 80, byy, 30, '↺', 'Temizle', () => { if (!used()) return; mirrors = {}; placedAt = {}; refresh(); playClick(); }, playing);
+  // oynat
+  const ready = !playing && !fog && pvs.every(r => r.outcome === 'ok'), pul = ready ? 1 + Math.sin(now / 160) * 0.04 : 1;
+  ctx.save(); ctx.translate(W / 2, byy); ctx.scale(pul, pul);
+  circle(0, 6, 42); ctx.fillStyle = shade(playing ? '#ff8787' : GOLD, -0.45); ctx.fill();
+  circle(0, 0, 42); ctx.fillStyle = playing ? '#ff8787' : GOLD; ctx.fill();
+  ctx.fillStyle = '#1b1530';
+  if (playing) { rr(-12, -12, 24, 24, 4); ctx.fill(); }
+  else { ctx.beginPath(); ctx.moveTo(-10, -16); ctx.lineTo(18, 0); ctx.lineTo(-10, 16); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  region(W / 2 - 42, byy - 42, 84, 84, startRun);
+
+  // ızgara dokunuşu
+  if (!playing) region(ox, oy, cs * G.cols, cs * G.rows, p => {
+    const c = Math.floor((p.x - ox) / cs), r = Math.floor((p.y - oy) / cs);
+    if (r >= 0 && c >= 0 && r < G.rows && c < G.cols) tapCell(r, c);
+  });
+
+  // öğretici el (1. bölüm)
+  if (li === 0 && !playing && !win && !intro) drawTutorial(now);
+
+  if (intro) drawIntro(now);
+  if (win) drawWin(now);
+}
+
+function smallButton(x, y, r, icon, label, fn, disabled) {
+  ctx.globalAlpha = disabled ? 0.35 : 1;
+  circle(x, y + 4, r); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+  circle(x, y, r); ctx.fillStyle = '#2c2558'; ctx.fill();
+  text(icon, x, y + 8, 22, TEXT, 600);
+  text(label, x, y + r + 20, 12, MUTED, 600);
+  ctx.globalAlpha = 1;
+  if (!disabled) region(x - r, y - r, r * 2, r * 2, fn);
+}
+
+function drawMelody(now, res) {
+  // uzun melodiler (12+ nota) iki satıra bölünür; her satırda aralıklar ritimle orantılı
+  const n = LV.notes.length, wOf = b => 0.55 + 0.45 * b, two = n > 11, split = two ? Math.ceil(n / 2) : n;
+  const rowOf = i => (i < split ? 0 : 1), rowY = two ? [95, 139] : [112];
+  const span = (a, b) => { let t = 0; for (let i = a; i < b - 1; i++) t += wOf(LV.beats[i]); return t; };
+  const tot = [span(0, split), span(split, n)], unit = Math.min(64, (W - (two ? 130 : 90)) / Math.max(1, ...tot));
+  const R = Math.min(two ? 14 : 19, unit * 0.44);
+  rr(16, 70, W - 32, 92, 20); ctx.fillStyle = '#ffffff0d'; ctx.fill();
+  const xs = [], ys = [];
+  for (let i = 0; i < n; i++) {
+    const r0 = rowOf(i), first = r0 ? split : 0, x0 = W / 2 - (tot[r0] * unit) / 2;
+    xs.push(x0 + span(first, i + 1) * unit); ys.push(rowY[r0]);
+  }
+  const q = SN.rhythm(LV, res, LV.tempo);
+  let li2 = -1;
+  if (listen) { const lt = (now - listen.start) / 1000; if (lt > listen.end + 0.5) listen = null; else listen.times.forEach((s, i) => { if (lt >= s) li2 = i; }); }
+  const played = mode === 'play' ? res.hits.filter(h => h.t <= Math.floor((now - run.start) / 1000 / run.spb)).length : 0;
+  // bağlantılar + vuruş noktaları
+  for (let i = 0; i < n - 1; i++) {
+    const known = res.hits[i + 1] && res.hits[i + 1].ok && res.hits[i].ok;
+    const col = !known ? '#4a4378' : q.okEach[i] ? '#69db7c' : '#ff8787';
+    const b = LV.beats[i], y = ys[i], dy = two ? R + 7 : R + 12, dr = two || b > 3 ? 2.2 : 3;
+    if (rowOf(i) !== rowOf(i + 1)) {                      // satır sonu: vuruş noktaları sağa, ok işareti
+      for (let k = 0; k < b; k++) { circle(xs[i] + R + 7 + k * 7, y, dr); ctx.fillStyle = col; ctx.fill(); }
+      text('↵', xs[i] + R + 12 + b * 7, y + 5, 13, col, 700);
+      continue;
+    }
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xs[i] + R, y); ctx.lineTo(xs[i + 1] - R, y); ctx.stroke();
+    for (let k = 0; k < b; k++) { circle(xs[i] + (xs[i + 1] - xs[i]) * (k + 0.5) / b, y + dy, dr); ctx.fillStyle = col; ctx.fill(); }
+  }
+  for (let i = 0; i < n; i++) {
+    const note = LV.notes[i], c = COL[note], y = ys[i];
+    const lit = (mode === 'play' && i < played && res.hits[i].ok) || li2 === i;
+    const bad = (mode === 'play' && i < played && !res.hits[i].ok) || (mode === 'edit' && res.hits[i] && !res.hits[i].ok);
+    const pop = li2 === i ? 1 + 0.15 * (1 - Math.min(1, ((now - listen.start) / 1000 - listen.times[i]) * 4)) : 1;
+    circle(xs[i], y + 3, R * pop); ctx.fillStyle = shade(c, -0.55); ctx.fill();
+    circle(xs[i], y, R * pop); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
+    if (!lit) { circle(xs[i], y, R * pop - 3); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
+    if (bad) { circle(xs[i], y, R + 3); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 3; ctx.stroke(); }
+    text(note, xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? '#1b1530' : c, 800);
+  }
+}
+
+function drawCell(r, c, now) {
+  const k = G.cells[r][c], x = ox + c * cs, y = oy + r * cs, p = 3;
+  if (k.wall) {
+    // taş blok: tuğla desenli, koyu yan yüzlü
+    const s = cs - p * 2;
+    rr(x + p, y + p + 6, s, s, 8); ctx.fillStyle = '#0e0b1f'; ctx.fill();
+    rr(x + p, y + p, s, s, 8); ctx.fillStyle = '#6b6499'; ctx.fill();
+    ctx.save(); rr(x + p, y + p, s, s, 8); ctx.clip();
+    ctx.strokeStyle = '#3d3768'; ctx.lineWidth = 2.5;
+    for (let row = 1; row < 3; row++) { ctx.beginPath(); ctx.moveTo(x + p, y + p + s * row / 3); ctx.lineTo(x + p + s, y + p + s * row / 3); ctx.stroke(); }
+    [[0, 0.5], [1, 0.25], [1, 0.75], [2, 0.5]].forEach(([row, fx]) => {
+      ctx.beginPath(); ctx.moveTo(x + p + s * fx, y + p + s * row / 3); ctx.lineTo(x + p + s * fx, y + p + s * (row + 1) / 3); ctx.stroke();
+    });
+    ctx.restore();
+    return;
+  }
+  const fl = flashes[r + ',' + c];
+  let fk = 0;
+  if (fl) { fk = 1 - (now - fl.at) / 450; if (fk <= 0) { delete flashes[r + ',' + c]; fk = 0; } }
+  if (k.note) {
+    const col = COL[k.note], lift = fk * 5;
+    rr(x + p, y + p + 5, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = shade(col, -0.55); ctx.fill();
+    rr(x + p, y + p - lift, cs - p * 2, cs - p * 2, 12);
+    ctx.fillStyle = fk ? (fl.ok ? shade(col, 0.35 * fk) : '#ff6b6b') : col; ctx.fill();
+    rr(x + p + 6, y + p + 4 - lift, cs - p * 2 - 12, (cs - p * 2) * 0.3, 8); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
+    const m = k.fixed || mirrors[r + ',' + c];
+    if (m) text(k.note, x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), '#1b1530', 800, 'left');
+    else text(k.note, x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.27), '#1b1530', 800);
+  } else {
+    rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = fk ? '#ffffff30' : '#1e1940'; ctx.fill();
+    rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.strokeStyle = '#2d2760'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (k.start) {                                         // fırlatıcı
+    const { dx, dy } = k.ball ? G.starts[1] : G.start, mx = x + cs / 2, my = y + cs / 2, a = cs * 0.36;
+    circle(mx, my, cs * 0.28); ctx.fillStyle = k.ball ? '#4a3a12' : '#2c2558'; ctx.fill();
+    ctx.fillStyle = k.ball ? GOLD2 + 'cc' : '#d0ebff88'; ctx.beginPath();
+    ctx.moveTo(mx + dx * a, my + dy * a);
+    ctx.lineTo(mx + dx * a * 0.55 - dy * a * 0.35, my + dy * a * 0.55 - dx * a * 0.35);
+    ctx.lineTo(mx + dx * a * 0.55 + dy * a * 0.35, my + dy * a * 0.55 + dx * a * 0.35);
+    ctx.fill();
+  }
+}
+
+// ---------- İki Ses: 2. top, iki satırlı melodi şeridi, tanıtım ----------
+function drawBall2(now, t2) {
+  const r2 = mode === 'play' ? run.resAll[1] : pvs[1];
+  const cur = mode === 'play' ? Math.floor(t2 / run.spb) : -1;
+  const pts = mode === 'play' ? pathPoints(r2.steps, cur) : pathPoints(r2.steps);
+  if (pts.length > 1) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (mode === 'play') { ctx.strokeStyle = GOLD2 + '30'; ctx.lineWidth = 5; polyline(pts); ctx.stroke(); }
+    else { ctx.setLineDash([0.1, 11]); ctx.lineDashOffset = -now / 40 + 5; ctx.strokeStyle = GOLD2 + 'c0'; ctx.lineWidth = 4.5; polyline(pts); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (mode === 'edit') {
+    // rozetler hücrenin sol altında (1. topunkiler sağ üstte)
+    const count = {}, seen = {};
+    r2.hits.forEach(h => { const k = h.r + ',' + h.c; count[k] = (count[k] || 0) + 1; });
+    r2.hits.forEach((h, i) => {
+      const key = h.r + ',' + h.c, j = seen[key] = (seen[key] || 0) + 1;
+      const bx = ox + h.c * cs + 12 + (j - 1) * 16, by = oy + h.r * cs + cs - 12;
+      circle(bx, by, 8); ctx.fillStyle = h.ok ? '#b08900' : '#e03131'; ctx.fill();
+      text(String(i + 1), bx, by + 4, 11, '#fff', 700);
+    });
+    const ls = r2.steps[r2.steps.length - 1];
+    if (ls && ls.broken) { const x = cx(ls.c), y = cy(ls.r); circle(x, y, 12); ctx.fillStyle = '#e03131'; ctx.fill(); text('✕', x, y + 5, 15, '#fff', 800); }
+  }
+  let bp;
+  if (mode === 'play') bp = ballPos(r2.steps, Math.max(0, t2), run.spb);
+  else { const st = G.starts[1], bob = Math.sin(now / 300 + 1.5) * 2; bp = { x: cx(st.c), y: cy(st.r) + bob }; }
+  if (mode === 'play') for (let k = 1; k <= 6; k++) {
+    const p = ballPos(r2.steps, Math.max(0, t2 - k * 0.03), run.spb);
+    ctx.globalAlpha = 0.25 * (1 - k / 7); circle(p.x, p.y, cs * 0.15 * (1 - k / 9)); ctx.fillStyle = GOLD2; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.save(); ctx.shadowColor = GOLD2; ctx.shadowBlur = 20;
+  circle(bp.x, bp.y, cs * 0.16); ctx.fillStyle = GOLD2; ctx.fill(); ctx.restore();
+  circle(bp.x - cs * 0.05, bp.y - cs * 0.05, cs * 0.05); ctx.fillStyle = '#fff3bfcc'; ctx.fill();
+}
+
+// iki satır, zamana göre hizalı: kanonda 2. satır gecikme kadar sağdan başlar
+function drawDuet(now, resAll, t, t2) {
+  const P = LV.parts, rowY = [96, 140];
+  const span = Math.max(...P.map(p => p.delay + p.beats.reduce((a, b) => a + b, 0)));
+  const unit = Math.min(48, (W - 96) / Math.max(1, span)), R = Math.min(14, unit * 0.46);
+  const x0 = W / 2 - (span * unit) / 2 + 10;
+  rr(16, 70, W - 32, 92, 20); ctx.fillStyle = '#ffffff0d'; ctx.fill();
+  let lt = -1;
+  if (listen) { lt = (now - listen.start) / 1000; if (lt > listen.end + 0.5) { listen = null; lt = -1; } }
+  P.forEach((p, b) => {
+    const r = resAll[b], y = rowY[b], L2 = VS[b].lv, q = SN.rhythm(L2, r, LV.tempo);
+    const tb = b ? t2 : t, step = mode === 'play' ? Math.floor(tb / run.spb) : -1;
+    const played = mode === 'play' ? r.hits.filter(h => h.t <= step).length : 0;
+    const lts = listen ? (b ? listen.times2 : listen.times) : [];
+    let li2 = -1; if (lt >= 0) lts.forEach((s0, i) => { if (lt >= s0) li2 = i; });
+    // satır başında top simgesi
+    circle(30, y, 6); ctx.fillStyle = b ? GOLD2 : '#fff'; ctx.fill();
+    const xs = []; let acc = p.delay;
+    p.notes.forEach((_, i) => { xs.push(x0 + acc * unit); acc += p.beats[i] || 0; });
+    for (let i = 0; i < p.notes.length - 1; i++) {
+      const known = r.hits[i + 1] && r.hits[i + 1].ok && r.hits[i].ok;
+      ctx.strokeStyle = !known ? '#4a4378' : q.okEach[i] ? '#69db7c' : '#ff8787'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(xs[i] + R, y); ctx.lineTo(xs[i + 1] - R, y); ctx.stroke();
+    }
+    p.notes.forEach((note, i) => {
+      const c = COL[note], lit = (mode === 'play' && i < played && r.hits[i].ok) || li2 === i;
+      const bad = (mode === 'play' && i < played && !r.hits[i].ok) || (mode === 'edit' && r.hits[i] && !r.hits[i].ok);
+      circle(xs[i], y + 2, R); ctx.fillStyle = shade(c, -0.55); ctx.fill();
+      circle(xs[i], y, R); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
+      if (!lit) { circle(xs[i], y, R - 2.5); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
+      if (bad) { circle(xs[i], y, R + 2.5); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      else if (b) { circle(xs[i], y, R + 1.5); ctx.strokeStyle = GOLD2 + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      text(note, xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? '#1b1530' : c, 800);
+    });
+  });
+}
+
+function drawIntroDuet(y) {
+  const P = LV.parts, span = Math.max(...P.map(p => p.delay + p.beats.reduce((a, b) => a + b, 0)));
+  const unit = Math.min(36, 270 / Math.max(1, span)), R = Math.min(13, unit * 0.45), x0 = W / 2 - (span * unit) / 2 + 8;
+  P.forEach((p, b) => {
+    const py = y + 106 + b * 32; let acc = p.delay;
+    circle(x0 - 22, py, 5); ctx.fillStyle = b ? GOLD2 : '#fff'; ctx.fill();
+    p.notes.forEach((no, i) => {
+      const px = x0 + acc * unit; acc += p.beats[i] || 0;
+      circle(px, py, R); ctx.fillStyle = COL[no]; ctx.fill();
+      if (b) { circle(px, py, R + 1.5); ctx.strokeStyle = GOLD2; ctx.lineWidth = 1.5; ctx.stroke(); }
+      text(no, px, py + 4, R < 12 ? 8 : 10, '#1b1530', 800);
+    });
+  });
+}
+
+// ---------- Öğretici ----------
+function drawTutorial(now) {
+  const target = { r: 1, c: 2 }, m = mirrors['1,2'];
+  let hx, hy, msg;
+  if (pv.outcome === 'ok') { hx = W / 2 + 18; hy = H - 60; msg = 'Harika! Şimdi oynat'; }
+  else if (m && m !== '\\') { hx = cx(target.c) + 8; hy = cy(target.r) + 8; msg = m === '/' ? 'Yol yukarı gidiyor · tekrar dokun, ayna dönsün' : m === '-' ? 'Top aynanın kenarına çarpar · tekrar dokun' : 'Top geri döner · tekrar dokun, ayna dönsün'; }
+  else if (used() && !m) { hx = W - 80; hy = H - 70; msg = 'Aynayı başka yere koydun · temizle ya da kaldır'; }
+  else { hx = cx(target.c) + 8; hy = cy(target.r) + 8; msg = 'Kesikli çizgi topun yolu · bu kareye dokun: ayna'; }
+  // balon
+  const by = oy + cs * G.rows + 34;
+  ctx.font = '600 14px "Segoe UI", system-ui'; const tw = ctx.measureText(msg).width + 32;
+  rr(W / 2 - tw / 2, by - 22, tw, 36, 18); ctx.fillStyle = '#fff'; ctx.fill();
+  text(msg, W / 2, by + 1, 14, '#1b1530', 700);
+  // el
+  const b = Math.sin(now / 220) * 6;
+  ctx.save(); ctx.translate(hx + b * 0.5, hy + b); ctx.rotate(-0.35);
+  text('👆', 0, 30, 34, '#fff', 500); ctx.restore();
+  if (pv.outcome !== 'ok' && ((m && m !== '\\') || !used())) {
+    const k = (now / 900) % 1;
+    circle(cx(target.c), cy(target.r), cs * 0.3 + k * cs * 0.3); ctx.strokeStyle = `rgba(255,212,59,${1 - k})`; ctx.lineWidth = 3; ctx.stroke();
+  }
+}
+
+// ---------- Tanıtım kartı ----------
+function drawIntro(now) {
+  const k = back((now - intro.at) / 450);
+  ctx.fillStyle = `rgba(8,6,20,${0.75 * Math.min(1, (now - intro.at) / 300)})`; ctx.fillRect(0, 0, W, H);
+  const w = 340, h = 360, x = (W - w) / 2, y = 200 + (1 - k) * 60;
+  ctx.save(); ctx.globalAlpha = Math.min(1, (now - intro.at) / 250);
+  rr(x, y + 6, w, h, 26); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+  rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
+  text(`${SONG[LV.song].title} · ${li + 1}. bölüm`, W / 2, y + 44, 15, MUTED, 600);
+  text(LV.title, W / 2, y + 80, 30, TEXT, 800);
+  // notalar
+  if (duet()) drawIntroDuet(y); else {
+  const n = LV.notes.length, split = n > 11 ? Math.ceil(n / 2) : n, per = Math.max(split, n - split);
+  const s = Math.min(38, 300 / per);
+  LV.notes.forEach((no, i) => {
+    const row = i < split ? 0 : 1, m = row ? n - split : split, j = row ? i - split : i;
+    const px = W / 2 - (m * s) / 2 + j * s + s / 2, py = split < n ? y + 108 + row * 32 : y + 124;
+    circle(px, py, s * 0.4); ctx.fillStyle = COL[no]; ctx.fill();
+    text(no, px, py + 4, s < 30 ? 9 : s < 34 ? 10 : 12, '#1b1530', 800);
+  });
+  }
+  (LV.intro || []).forEach((l, i) => text(l, W / 2, y + 180 + i * 24, 15, i === 0 && LV.isNew ? GOLD : '#d6d2f5', 600));
+  ctx.restore();
+  bigButton(x + 60, y + h - 86, w - 120, 58, 'Başla', GOLD);
+  modal();
+  region(x + 60, y + h - 86, w - 120, 58, () => { playPop(); intro = null; setTimeout(playTarget, 250); });
+}
+
+// ---------- Kazanma ----------
+function drawWin(now) {
+  const t = (now - win.at) / 1000, k = back(t / 0.5);
+  ctx.fillStyle = `rgba(8,6,20,${0.7 * Math.min(1, t / 0.3)})`; ctx.fillRect(0, 0, W, H);
+  const w = 350, h = 430, x = (W - w) / 2, y = 150 + (1 - k) * 80;
+  rr(x, y + 6, w, h, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+  rr(x, y, w, h, 28); ctx.fillStyle = '#251f4d'; ctx.fill();
+  text(win.stars === 3 ? 'Kusursuz!' : win.record ? 'Yeni rekor!' : 'Bravo!', W / 2, y + 52, 32, TEXT, 800);
+  // yıldızlar sırayla
+  const labels = LV.fog ? ['Melodi tamam', 'En fazla 3 denemede', 'İlk denemede'] : ['Melodi tamam', 'Ritim tam', `En fazla ${LV.par} ayna`];
+  for (let i = 0; i < 3; i++) {
+    const at = 0.45 + i * 0.35, kk = t - at, sx = W / 2 + (i - 1) * 84, sy = y + 120 - (i === 1 ? 14 : 0);
+    star(sx, sy, 34, '#1a1538');
+    if (kk > 0 && win.st[i]) {
+      if (win.shown <= i) { win.shown = i + 1; playStar(i); burst(sx, sy, GOLD, 18, 200); }
+      const s = back(kk / 0.35);
+      ctx.save(); ctx.translate(sx, sy); ctx.scale(s, s); star(0, 0, 34, win.assisted ? '#8d88ad' : GOLD, '#fff3bf'); ctx.restore();
+    }
+  }
+  labels.forEach((l, i) => {
+    const ok = win.st[i], yy = y + 196 + i * 34, show = t > 0.45 + i * 0.35;
+    ctx.globalAlpha = show ? 1 : 0.25;
+    text(ok ? '✓' : '✗', x + 52, yy, 18, ok ? '#69db7c' : '#ff8787', 800);
+    text(l, x + 78, yy, 16, ok ? TEXT : MUTED, 600, 'left');
+    ctx.globalAlpha = 1;
+  });
+  let tip = '';
+  if (LV.fog) tip = win.assisted ? '👁 Önizlemeyle çözüldü · sıralamaya girmez' : win.stars === 3 ? `${win.tries}. denemede çözdün!` : `${win.tries}. denemede · bölüme yeniden girersen sayaç sıfırlanır`;
+  else if (!win.st[1]) tip = rhythmTip(win.q, win.res, win.lvv);
+  else if (!win.st[2]) tip = `${win.u} ayna kullandın · ${LV.par} ile de olur`;
+  if (tip) text(tip, W / 2, y + 312, 13, '#ffd8a8', 600);
+  drawParts(DT);
+  // düğmeler
+  const songEnd = win.songJustDone, last = li === LEVELS.length - 1;
+  const by = y + h - 84;
+  rr(x + 24, by + 4, 120, 56, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+  rr(x + 24, by, 120, 56, 28); ctx.fillStyle = '#3a3270'; ctx.fill();
+  text('↻ Tekrar', x + 84, by + 35, 18, TEXT, 700);
+  bigButton(x + 156, by, w - 180, 56, songEnd ? 'Şarkı 🎵' : last ? 'Harita' : 'Devam ▶', GOLD);
+  modal();
+  region(x + 24, by, 120, 56, () => { playClick(); win = null; });
+  region(x + 156, by, w - 180, 56, () => {
+    playPop(); silence();
+    if (songEnd) go(() => startReward(LV.song, true));
+    else if (last) go(toMap);
+    else go(() => startLevel(li + 1));
+  });
+}
+
+// ================= ÖDÜL: şarkının tamamı, akor eşliğiyle =================
+// Eşlik otomatik: her iki vuruşun başında çalan notayı içeren akor (Do, Fa, Sol majör) seçilir.
+const CHORDS = {
+  C: { notes: ['Do', 'Mi', 'Sol'], f: [130.81, 164.81, 196.0] },
+  F: { notes: ['Fa', 'La', 'Do'], f: [174.61, 220.0, 261.63] },
+  G: { notes: ['Sol', 'Si', 'Re'], f: [146.83, 196.0, 246.94] },
+};
+let reward = null;
+function startReward(songId, fresh) {
+  scene = 'reward'; silence(); ac(); parts = [];
+  const s = SONG[songId], spb = 60 / s.tempo, ev = [];
+  let t = 0.7, beat = 0;
+  s.order.forEach((p, pi) => {
+    const t0 = t;
+    s.phrases[p].forEach(([n, d]) => { ev.push({ t, n, pi, beat }); playNote(FREQ[n], 0.4, t); t += d * spb; beat += d; });
+    const h = s.harm && s.harm[p];
+    if (h) {                                            // 2. ses (armoni ya da kanon)
+      let t2 = t0 + h.delay * spb;
+      h.line.forEach(([n, d]) => { playNote(FREQ[n], 0.28, t2); t2 += d * spb; });
+      if (t2 > t) { beat += (t2 - t) / spb; t = t2; }
+    }
+  });
+  let prev = 'C';
+  for (let b = 0; !s.harm && b < beat; b += 2) {
+    const e = ev.filter(x => x.beat <= b + 1e-9).pop();
+    let ch = CHORDS[prev].notes.includes(e.n) ? prev : ['C', 'G', 'F'].find(c => CHORDS[c].notes.includes(e.n)) || 'C';
+    if (b + 2 >= beat) ch = 'C';
+    playPad(CHORDS[ch].f, 0.7 + b * spb, 2 * spb + 0.25, 0.045);
+    prev = ch;
+  }
+  reward = { start: performance.now(), ev, end: t + 1, song: s, fresh };
+}
+function drawReward(now) {
+  drawSky(now);
+  const t = (now - reward.start) / 1000, s = reward.song, hue = SONG_HUE[s.id] || GOLD;
+  text(reward.fresh ? 'Şarkı tamamlandı!' : '🎵', W / 2, 110, 30, TEXT, 800);
+  text(s.title, W / 2, 146, 20, hue, 800);
+  let cur = -1; reward.ev.forEach((e, i) => { if (t >= e.t) cur = i; });
+  // cümle harfleri
+  const ord = s.order, bw = 46, gx = (W - ord.length * bw) / 2, e0 = reward.ev[Math.max(0, cur)];
+  ord.forEach((p, i) => {
+    const on = cur >= 0 && e0.pi === i, past = cur >= 0 && i < e0.pi;
+    rr(gx + i * bw + 5, 176, bw - 10, 32, 8); ctx.fillStyle = on ? hue : past ? '#3a3360' : '#1d1838'; ctx.fill();
+    text(p, gx + i * bw + bw / 2, 198, 15, on ? '#1b1530' : '#a39dcf', 700);
+  });
+  if (cur >= 0 && reward.lastBurst !== cur) {
+    reward.lastBurst = cur;
+    burst(W / 2 + (Math.random() - 0.5) * 240, 300 + Math.random() * 160, COL[reward.ev[cur].n], 14, 170);
+  }
+  if (cur >= 0) {
+    const e = reward.ev[cur], age = t - e.t, k = 1 + Math.max(0, 1 - age * 5) * 0.18;
+    ctx.save(); ctx.shadowColor = COL[e.n]; ctx.shadowBlur = 40;
+    circle(W / 2, 380, 78 * k); ctx.fillStyle = COL[e.n]; ctx.fill(); ctx.restore();
+    text(e.n, W / 2, 394, 38, '#1b1530', 800);
+  }
+  drawParts(DT);
+  // ilerleme
+  const k = Math.min(1, t / reward.end);
+  rr(70, 500, W - 140, 6, 3); ctx.fillStyle = '#2a2450'; ctx.fill();
+  rr(70, 500, (W - 140) * k, 6, 3); ctx.fillStyle = hue; ctx.fill();
+  // şarkının yıldızları
+  const lv = songLevels(s.id), got = lv.reduce((a, x) => a + (save.best[x.l.id] ? save.best[x.l.id].stars : 0), 0);
+  star(W / 2 - 40, 556, 12, GOLD); text(`${got}/${lv.length * 3}`, W / 2 - 20, 562, 16, TEXT, 700, 'left');
+  const si = SONGS.indexOf(s), next = SONGS[si + 1];
+  if (reward.fresh) text(next ? `Yeni şarkı açıldı: ${next.title}` : 'Tüm şarkılar bitti! 🎉', W / 2, 604, 15, next ? '#8ce99a' : GOLD, 700);
+  if (t > 1.2) {
+    bigButton(W / 2 - 110, 650, 220, 60, reward.fresh && next ? 'Sonraki ▶' : 'Harita', GOLD);
+    region(W / 2 - 110, 650, 220, 60, () => {
+      playPop(); silence();
+      go(() => { mapSong = reward.fresh && next ? si + 1 : si; if (reward.fresh && next) mapSlide = 1; scene = 'map'; });
+    });
+  }
+}
+
+// ---------- Girdi ----------
+cv.addEventListener('pointerdown', e => {
+  const b = cv.getBoundingClientRect(), p = { x: (e.clientX - b.left) / scale, y: (e.clientY - b.top) / scale };
+  if (fade) return;
+  for (let i = regions.length - 1; i >= 0; i--) {
+    const g = regions[i];
+    if (p.x >= g.x && p.x <= g.x + g.w && p.y >= g.y && p.y <= g.y + g.h) { g.fn(p); return; }
+  }
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('keydown', e => {
+  if (scene === 'game' && e.code === 'Space' && !intro && !win) { e.preventDefault(); startRun(); }
+});
+
+// ---------- Döngü ----------
+let lastNow = performance.now(), DT = 1 / 60;
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now; DT = dt;
+  regions = [];
+  if (scene === 'title') drawTitle(now);
+  else if (scene === 'map') drawMap(now);
+  else if (scene === 'game') drawGame(now, dt);
+  else if (scene === 'reward') drawReward(now);
+  if (scene !== 'reward' && scene !== 'game') drawParts(dt);
+  drawFade(now);
+  requestAnimationFrame(frame);
+}
+window.__sn = { startLevel, tapCell, startRun, get scene() { return scene; }, get win() { return win; }, get mode() { return mode; }, get preview() { return pv; }, get save() { return save; }, get mirrors() { return mirrors; }, go, startReward };
+resize();
+requestAnimationFrame(frame);
