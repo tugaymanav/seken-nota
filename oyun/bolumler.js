@@ -86,6 +86,28 @@
     } });
   SONG.iki = SONGS[SONGS.length - 1];
 
+  // ---- Melodi düzeltmeleri: şarkıların asıl hâline daha yakın ----
+  // Usta Turu ve İki Ses yukarıda eski (sade ritimli) cümleleri aldı; onların haritaları değişmesin diye
+  // cümleler burada yeniden atanır (yerinde değiştirilmez).
+  // Ay Işığında: orta bölüm kalın oktava iner (Re Re Re Re La, La, · Re Do Si, La, Sol,).
+  Object.assign(SONG.moon.phrases, { C: line('Re Re Re Re La,:2 La,:2'), D: line('Re Do Si, La, Sol,:4') });
+  SONG.moon.order = ['A', 'B', 'A', 'B', 'C', 'D', 'A', 'B'];
+  // Frère Jacques: eksik "ding dang dong" (Do Sol, Do) eklendi; her cümle iki kez.
+  SONG.fj.phrases.D = line('Do Sol, Do:2');
+  SONG.fj.phrases.DD = cat(SONG.fj.phrases.D, SONG.fj.phrases.D);
+  SONG.fj.order = ['A', 'B', 'C', 'C', 'D', 'D'];
+  // Neşeye Övgü: eksik orta bölüm eklendi.
+  SONG.ode.phrases.D = line('Re Re Mi Do Re Mi:0.5 Fa:0.5 Mi Do Re Mi:0.5 Fa:0.5 Mi Re Do Re Sol,:2');
+  SONG.ode.order = ['A', 'B', 'A', 'C', 'D', 'A', 'C'];
+  // Jingle Bells: "jingle all the way" noktalı (Do. Re), nakaratta eksik Mi eklendi, ikinci bitiş ayrı.
+  Object.assign(SONG.jb.phrases, {
+    A: line('Mi Mi Mi:2 Mi Mi Mi:2 Mi Sol Do:1.5 Re:0.5 Mi:4'),
+    B: line('Fa Fa Fa:1.5 Fa:0.5 Fa Mi Mi Mi:0.5 Mi:0.5'),
+    B2: line('Fa Fa Fa:1.5 Fa:0.5 Fa Mi Mi'),
+    D: line('Mi:0.5 Mi:0.5 Sol Sol Fa Re Do:4'),
+  });
+  SONG.jb.order = ['A', 'B', 'C', 'A', 'B2', 'D'];
+
   // ---- Zor şarkılar (İki Ses'ten sonra): 10×10'a varan ızgara, çok tuzak, sabit ayna, kesişen yol, sis ----
   // Fazladan cümleler (order'da olmayan, ör. 'AB') yalnızca bölümlerde kullanılır: iki cümle tek nefeste.
   const add = s => { SONGS.push(s); SONG[s.id] = s; };
@@ -106,17 +128,16 @@
       C: line('Re:2 Sol:2 Mi Do:2'),
     } });
   SONG.lb.phrases.AC = cat(SONG.lb.phrases.A, SONG.lb.phrases.C);
-  // "with a moo moo": aslında alçak Sol; oyunda tek oktav olduğundan aynı Sol kullanılır.
   add({ id: 'ab', title: 'Old MacDonald', tempo: 112, order: ['A', 'B', 'A', 'B', 'C', 'D', 'A', 'B'],
     phrases: {
-      A: line('Do Do Do Sol La La Sol:2'),
+      A: line('Do Do Do Sol, La, La, Sol,:2'),
       B: line('Mi Mi Re Re Do:2'),
-      C: line('Sol:0.5 Sol:0.5 Do Do Do:2 Sol:0.5 Sol:0.5 Do Do Do:2'),
+      C: line('Sol,:0.5 Sol,:0.5 Do Do Do:2 Sol,:0.5 Sol,:0.5 Do Do Do:2'),
       D: line('Do:0.5 Do:0.5 Do Do:0.5 Do:0.5 Do Do:0.5 Do:0.5 Do:0.5 Do:0.5 Do Do'),
     } });
   SONG.ab.phrases.AB = cat(SONG.ab.phrases.A, SONG.ab.phrases.B);
   // 6/8: bir vuruş = sekizlik (tempo sekizlik/dk). C cümlesinde ince Do (Do').
-  add({ id: 'row', title: 'Row Your Boat', tempo: 180, order: ['A', 'B', 'C', 'D'],
+  add({ id: 'row', title: 'Row Your Boat', tempo: 180, unit: 0.5, order: ['A', 'B', 'C', 'D'],
     phrases: {
       A: line('Do:3 Do:3 Do:2 Re Mi:3'),
       B: line('Mi:2 Re Mi:2 Fa Sol:6'),
@@ -169,11 +190,34 @@
   add({ id: 'morning', title: 'Morning Mood', tempo: 96, order: ['A', 'A', 'B', 'C'],
     phrases: {
       A: line('Sol Mi Re Do Re Mi:2'),
-      B: line('Re Mi Sol Mi Sol La:2'),
-      C: line('Mi La Sol Mi Re Do:2'),
+      B: line('Sol Mi Sol La Mi La:2'),
+      C: line('Sol Mi Re Do:4'),
     } });
   SONG.morning.phrases.AB = cat(SONG.morning.phrases.A, SONG.morning.phrases.B);
   SONG.morning.phrases.BC = cat(SONG.morning.phrases.B, SONG.morning.phrases.C);
+
+  // ======== DİYEZ VE BEMOL ========
+  // Für Elise (Beethoven): la minör, diyezler (Re#', Sol#), on altılıklar (çeyrek vuruş → k = 4).
+  // Nota sonrasındaki esler bir önceki notanın süresine katıldı (La:0.75 = sekizlik + on altılık es).
+  add({ id: 'elise', title: 'Für Elise', tempo: 66, chords: ['Am', 'E', 'Dm'], order: ['A', 'B', 'C', 'A', 'B', 'D'],
+    phrases: {
+      A: line("Mi':0.25 Re#':0.25 Mi':0.25 Re#':0.25 Mi':0.25 Si:0.25 Re':0.25 Do':0.25 La:0.75"),
+      B: line('Do:0.25 Mi:0.25 La:0.25 Si:0.75'),
+      C: line("Mi:0.25 Sol#:0.25 Si:0.25 Do':0.75 Mi:0.25"),
+      D: line("Mi:0.25 Do':0.25 Si:0.25 La:1.5"),
+    } });
+  SONG.elise.phrases.AB = cat(SONG.elise.phrases.A, SONG.elise.phrases.B);
+  SONG.elise.phrases.CA = cat(SONG.elise.phrases.C, SONG.elise.phrases.A);
+  // Dağ Kralının Sarayında (Grieg): la minör, Re# ve Sib, (bemol), sekizlikler.
+  add({ id: 'mk', title: 'Mountain King', tempo: 120, chords: ['Am', 'E', 'Dm'], order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('La,:0.5 Si,:0.5 Do:0.5 Re:0.5 Mi:0.5 Do:0.5 Mi'),
+      B: line('Re#:0.5 Si,:0.5 Re# Re:0.5 Sib,:0.5 Re'),
+      C: line('La,:0.5 Si,:0.5 Do:0.5 Re:0.5 Mi:0.5 Do:0.5 Mi:0.5 La:0.5'),
+      D: line('Sol:0.5 Mi:0.5 Do:0.5 Mi:0.5 Sol:2'),
+    } });
+  SONG.mk.phrases.AB = cat(SONG.mk.phrases.A, SONG.mk.phrases.B);
+  SONG.mk.phrases.CD = cat(SONG.mk.phrases.C, SONG.mk.phrases.D);
 
   // Bölüm kurucu: notalar/vuruşlar şarkı cümlesinden.
   // k = bir vuruş kaç kare: cümlede yarım vuruş varsa en az 2. İleri bölümlerde k = 2 ile notalar
@@ -182,11 +226,13 @@
   const MIRROR_SET = ['/', '-', '\\', '|'];
   function L(o) {
     const s = SONG[o.song], ph = s.phrases[o.phrase];
-    const half = ph.some(x => !Number.isInteger(x[1]));
-    const k = Math.max(o.k || 1, half ? 2 : 1);
+    // k = bir vuruş kaç kare: yarım vuruş varsa en az 2, çeyrek vuruş (on altılık) varsa en az 4
+    const need = ph.every(x => Number.isInteger(x[1])) ? 1 : ph.every(x => Number.isInteger(x[1] * 2)) ? 2 : 4;
+    const k = Math.max(o.k || 1, need);
     const lv = { rhythm: true, bpm: false, mirrorSet: MIRROR_SET, ...o, k, fast: k > 1 };
     lv.tempo = s.tempo * k;
     lv.notes = ph.map(x => x[0]);
+    lv.durs = ph.map(x => x[1] * (s.unit || 1));         // nota değerleri (1 = dörtlük), süre simgeleri için
     lv.beats = ph.slice(0, -1).map(x => x[1] * k);
     const h = o.solo ? null : o.harm || (s.harm && s.harm[o.phrase]);   // o.harm: yalnızca bu bölüme ait 2. ses; solo: tek top
     if (h) {                                              // iki top: parts[0] melodi, parts[1] 2. ses
@@ -242,10 +288,13 @@
     L({ id: 'fj-A', song: 'fj', phrase: 'A', k: 2, title: 'Wake Up!', isNew: true,
         intro: ['New: fast ball! Each beat is 2 squares,', 'so there are gaps between notes.', 'Make your turns in those gaps.'],
         gen: { rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 6, walls: 2, fixed: 1, spread: 0.75, lead: [2, 6], seed: 401 } }),
-    L({ id: 'fj-B', song: 'fj', phrase: 'B', k: 2, title: 'Morning Bells', intro: ['E F G-, E F G-', 'Three empty squares after the long G.'],
+    L({ id: 'fj-B', song: 'fj', phrase: 'B', k: 2, title: 'Brother John', intro: ['E F G-, E F G-', 'Three empty squares after the long G.'],
         gen: { rows: 8, cols: 8, turns: [4, 5], par: 4, decoys: 7, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.75, lead: [2, 6], seed: 402 } }),
-    L({ id: 'fj-C', song: 'fj', phrase: 'C', k: 2, title: 'Ding Dang Dong', intro: ['G A G F are quick: side by side.', 'One empty square between E and C.'],
+    L({ id: 'fj-C', song: 'fj', phrase: 'C', k: 2, title: 'Morning Bells', intro: ['G A G F are quick: side by side.', 'One empty square between E and C.'],
         gen: { rows: 8, cols: 8, turns: [3, 4], par: 3, decoys: 6, walls: 2, fixed: 1, spread: 0.7, lead: [2, 6], seed: 403 } }),
+    L({ id: 'fj-D', song: 'fj', phrase: 'DD', k: 2, title: 'Ding Dang Dong', isNew: true,
+        intro: ['New: low notes! A comma means', 'one octave lower: G, is below C.', 'C G, C-  C G, C-'],
+        gen: { rows: 8, cols: 8, turns: [3, 4], par: 3, decoys: 6, walls: 2, fixed: 1, spread: 0.7, lead: [2, 6], seed: 404 } }),
 
     // ---- 5. Neşeye Övgü: uzun cümleler ----
     L({ id: 'ode-A', song: 'ode', phrase: 'A', k: 2, title: 'Joy', intro: ['Eight notes, one breath.'],
@@ -258,7 +307,7 @@
     // ---- 6. Çan Sesleri: final, 9×9 ----
     L({ id: 'jb-A', song: 'jb', phrase: 'A', k: 2, title: 'Sleigh Ride', intro: ['Eleven notes!', 'E E E-  E E E-  E G C D E'],
         gen: { rows: 9, cols: 9, turns: [4, 6], par: 5, decoys: 8, walls: 3, spread: 0.8, lead: [2, 7], seed: 601 } }),
-    L({ id: 'jb-B', song: 'jb', phrase: 'B', k: 2, title: 'Snowfall', intro: ['Five F\'s, three E\'s.', 'Look for long straight lines.'],
+    L({ id: 'jb-B', song: 'jb', phrase: 'B', k: 2, title: 'Snowfall', intro: ["Five F's, four E's.", 'Short notes sit side by side.'],
         gen: { rows: 9, cols: 9, turns: [4, 6], par: 5, decoys: 9, walls: 3, fixed: 1, spread: 0.8, lead: [2, 7], seed: 602 } }),
     L({ id: 'jb-C', song: 'jb', phrase: 'C', k: 2, title: 'Wind', intro: ['E D D E D- G', 'Narrow passages, many decoys.'],
         gen: { rows: 9, cols: 9, turns: [5, 6], par: 5, decoys: 9, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.8, lead: [2, 7], seed: 603 } }),
@@ -316,13 +365,13 @@
         gen: { hard: true, cross: 0.6, rev: 0.08, minCross: 3, rows: 10, cols: 10, turns: [5, 8], par: 6, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.85, lead: [2, 6], seed: 1003, tries: 200000, pool: 15 } }),
 
     // ---- 11. Ali Baba'nın Çiftliği: tekrar eden notalar, sekme, sis ----
-    L({ id: 'ab-A', song: 'ab', phrase: 'A', k: 2, title: 'The Farm', intro: ['C C C G A A G-', 'A crowded farm.'],
+    L({ id: 'ab-A', song: 'ab', phrase: 'A', k: 2, title: 'The Farm', intro: ['C C C G, A, A, G,-', 'Low notes: the tune goes down!'],
         gen: { rows: 10, cols: 10, turns: [4, 6], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1101, tries: 80000 } }),
-    L({ id: 'ab-C', song: 'ab', phrase: 'C', title: 'Moo Moo', intro: ['G G C C C-, twice.', 'The path crosses itself.'],
+    L({ id: 'ab-C', song: 'ab', phrase: 'C', title: 'Moo Moo', intro: ['G, G, C C C-, twice.', 'The path crosses itself.'],
         gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1102, tries: 150000, pool: 20 } }),
     L({ id: 'ab-D', song: 'ab', phrase: 'D', title: 'Cs Everywhere', intro: ['Twelve C\'s!', 'Think about bouncing and revisiting', 'the same C square.'],
         gen: { hard: true, cross: 0.7, rev: 0.1, minCross: 2, bounce: true, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 7, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 1103, tries: 150000, pool: 20 } }),
-    L({ id: 'ab-E', song: 'ab', fog: true, phrase: 'AB', k: 2, title: 'Foggy Farm', intro: ['The fog is back.', 'C C C G A A G-  E E D D C-'],
+    L({ id: 'ab-E', song: 'ab', fog: true, phrase: 'AB', k: 2, title: 'Foggy Farm', intro: ['The fog is back.', 'C C C G, A, A, G,-  E E D D C-'],
         gen: { hard: true, cross: 0.6, rev: 0.08, minCross: 2, rows: 10, cols: 10, turns: [5, 7], par: 5, spare: 0, decoys: 7, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1104, tries: 200000, pool: 15 } }),
 
     // ---- 12. Sür Sür Kayığı: ince Do, uzun 6/8 notalar, sis, final kanon ----
@@ -381,7 +430,7 @@
         intro: ['New song: Morning Mood.', 'A close canon: gold follows', 'only 2 beats behind.'],
         gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 5, walls: 2, spread: 0.75, lead: [1, 4], seed: 1601, tries: 120000 } }),
     L({ id: 'morn-B', song: 'morning', phrase: 'B', title: 'Dew', harm: { line: SONG.morning.phrases.B, delay: 3 },
-        intro: ['D E G E G A-', 'Gold follows 3 beats behind.'],
+        intro: ['G E G A E A-', 'Gold follows 3 beats behind.'],
         gen: { cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [3, 6], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 1612, tries: 200000 } }),
     L({ id: 'morn-C', song: 'morning', phrase: 'AB', title: 'Birdsong', harm: { line: SONG.morning.phrases.AB, delay: 7 },
         intro: ['Gold starts the tune', 'just as white moves to the next line.'],
@@ -389,6 +438,31 @@
     L({ id: 'morn-K', song: 'morning', phrase: 'BC', title: 'Full Morning', isNew: true, harm: { line: SONG.morning.phrases.BC, delay: 4 },
         intro: ['The final canon!', 'Twelve notes each, crowded grid,', 'every mirror shared.'],
         gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], decoys: 9, seed: 1604, tries: 250000 } }),
+
+    // ======== DİYEZ VE BEMOL ========
+    // ---- 17. Für Elise: diyez, on altılık (çeyrek vuruş, k = 4) ----
+    L({ id: 'fe-1', song: 'elise', phrase: 'C', title: 'Sharp', isNew: true,
+        intro: ['New: sharps! G♯ is a half step above G.', 'New: ¼ beats! One square is now', 'a sixteenth note: the ball flies.'],
+        gen: { rows: 8, cols: 8, turns: [3, 4], par: 3, decoys: 6, walls: 2, fixed: 1, spread: 0.7, lead: [2, 6], seed: 1701, tries: 80000 } }),
+    L({ id: 'fe-2', song: 'elise', phrase: 'A', title: 'For Elise', intro: ["E' D♯' E' D♯' E' B D' C' A", 'The famous trill, high and fast.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 1712, tries: 150000 } }),
+    L({ id: 'fe-3', song: 'elise', phrase: 'AB', title: 'Trill and Climb', intro: ['Thirteen notes in one breath.', 'The path crosses itself, no spares.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1703, tries: 150000, pool: 20 } }),
+    L({ id: 'fe-4', song: 'elise', fog: true, phrase: 'CA', title: 'Moonlit Keys', intro: ['Fog again.', "E G♯ B C'-  E  E' D♯' E' D♯' …"],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], rev: 0.08, seed: 1704, tries: 200000, pool: 15 } }),
+
+    // ---- 18. Mountain King: bemol, final ----
+    L({ id: 'mk-1', song: 'mk', phrase: 'B', title: 'Flat', isNew: true,
+        intro: ['New: flats! ♭ is a half step lower.', 'B♭, sits between A, and B,.', 'D♯ B, D♯-  D B♭, D-'],
+        gen: { rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 8, walls: 3, fixed: 1, spread: 0.55, lead: [3, 7], seed: 1811, tries: 150000 } }),
+    L({ id: 'mk-2', song: 'mk', phrase: 'A', title: 'The Hall', intro: ['A, B, C D E C E-', 'Creeping up, step by step.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 1812, tries: 150000 } }),
+    L({ id: 'mk-3', song: 'mk', phrase: 'CD', title: 'Trolls Awake', intro: ['A, B, C D E C E A  G E C E G--', 'The path crosses itself.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1803, tries: 150000, pool: 20 } }),
+    L({ id: 'mk-4', song: 'mk', phrase: 'AB', title: 'The Mountain King', isNew: true,
+        harm: { line: line('La, Mi La, Mi Si, Re# Sib, Re'), delay: 0 },
+        intro: ['Grand finale!', 'The gold ball plays the bass:', 'A, E A, E  B, D♯ B♭, D', 'Every mirror is shared.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1804, tries: 250000 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];

@@ -12,6 +12,10 @@
 (function (root) {
   const NOTES = {
     d: 'Do', r: 'Re', m: 'Mi', f: 'Fa', s: 'Sol', l: 'La', t: 'Si', D: "Do'",   // D: ince (üst oktav) Do
+    // kalın oktav (virgül), ince oktav (kesme), diyez (#) ve bemol (b)
+    g: 'Sol,', a: 'La,', b: 'Si,', j: 'Sib,',
+    1: 'Do#', 3: 'Re#', 4: 'Fa#', 5: 'Sol#', 6: 'Sib',
+    R: "Re'", 8: "Re#'", M: "Mi'",
   };
   const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
   const MAX_STEPS = 200;
@@ -20,7 +24,7 @@
   // 2. topun başlangıcı (İki Ses): E doğu, W batı, N kuzey, S güney
   const DIRS2 = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] };
 
-  // harita: '.' boş, '#' duvar, d r m f s l t D notalar, '/' '\' '|' '-' sabit ayna,
+  // harita: '.' boş, '#' duvar, NOTES'taki harfler notalar, '/' '\' '|' '-' sabit ayna,
   //         > < ^ v başlangıç (1. top), E W N S başlangıç (2. top)
   function parse(lv) {
     const rows = lv.map.length, cols = lv.map[0].length;

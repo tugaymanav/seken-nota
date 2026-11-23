@@ -18,7 +18,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
 - Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
 
-## İlerleme (16 şarkı, 63 bölüm)
+## İlerleme (18 şarkı, 72 bölüm)
 1–6. Parlak Yıldız, Ay Işığında, Mary'nin Kuzusu, Tembel Çocuk, Neşeye Övgü, Çan Sesleri: ana yol, mekanikler sırayla açılır (ayna, es, duvar, sekme, sabit ayna, hızlı top).
 7. Usta Turu: sis ve kesişen yollar.
 8. İki Ses: iki top, düet ve kanon.
@@ -34,6 +34,16 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
    - Three Blind Mice (`mice-A..D`): A solo, B, C ve D round (altın top bir cümle geriden girer).
    - Morning Mood (`morn-A..C`, `morn-K`): pentatonik kanon, gecikme 2 → 3 → 7 → 4 vuruş.
 
+17–18. **Diyez ve bemol (23 Kasım 2026'da eklendi):**
+   - Für Elise (`fe-1..4`): diyezler (G♯, D♯'), on altılık = çeyrek vuruş (`k: 4`, "⚡⚡ very fast ball"); fe-4 sisli.
+   - Mountain King (`mk-1..4`): bemol (B♭,) ve D♯; mk-4 final düet, altın top bas partisini çalar. Ödül çalımında La minör akorlar (`chords`).
+
+## Nota sistemi
+- Harita harfleri (`izgara/core.js` NOTES): d r m f s l t = Do..Si, D = Do', kalın g a b j = Sol, La, Si, Sib,; diyez/bemol 1 3 4 5 6 = Do# Re# Fa# Sol# Sib; ince R 8 M = Re' Re#' Mi'.
+- Ekranda harf adları (C D E…, ♯ ♭, ince C', kalın G,), `oyun.js` `NN()`; frekans ve renk nota adından hesaplanır (kalın: koyu renk + beyaz yazı).
+- Süreler: `lv.durs` (1 = dörtlük, şarkıda `unit` ile ölçeklenir; Sür Sür Kayığı unit 0.5). Tanıtım kartında ve tek satırlı melodi çubuğunda süre simgesi çizilir (`noteGlyph`).
+- Kilit: bir bölüm, öncekini ya da kendisini/sonrakilerden birini bitirdiysen açık (araya bölüm eklenince ilerleme kilitlenmez).
+
 ## Oturum geçmişi
 - **22 Kasım 2026 (ev):** Fizik prototipi, ızgara sürümü, oyun dilimi (31 bölüm). Devam notu yazılmamıştı.
 - **23 Kasım 2026 (iş):** Repo iş bilgisayarına çekildi. İnce Do eklendi (core, genlib, check, oyun: ses, renk, ödül akoru). 4 yeni şarkı ve 16 zor bölüm eklendi. Bölüm başına 2. ses tanımlanabiliyor (`L({ harm })`).
@@ -46,7 +56,10 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün: 4 düet/kanon şarkısı eklendi (16 bölüm, toplam 63). `L()` artık `solo: true` alıyor. İlk üretimde saints-C, sus-B, mice-A ve morn-B üretilemedi. Solo olan ikisi `k: 2` ile, düet olan ikisi gevşek tarifle (minShare 1, turnsEach [1, 3], yeni seed) üretildi. En uzun üretimler: mice-D yaklaşık 6,5 dk, morn-C yaklaşık 6,5 dk. `check.cjs`: 63 bölümün hepsi 3★ ile çözülebiliyor.
 
+  - Aynı gün (3. tur): melodi düzeltmeleri (Old MacDonald kalın oktava iner, Jingle Bells noktalı ritim + eksik Mi + ikinci bitiş, Morning Mood 3–4. cümle, Frère Jacques'a ding dang dong, Ay Işığında ve Neşeye Övgü'ye orta bölüm). Usta Turu (u5) ve İki Ses (i6) eski sade cümleleri tutar, haritaları değişmedi. Yeni bölüm fj-D (kalın notaları tanıtır). Yeniden üretilen haritalar: jb-A, jb-B, jb-D, ab-A, ab-C, ab-E, morn-B, morn-C, morn-K. fe-2, mk-1 ve mk-2 yan yana notalar yüzünden ilk denemede üretilemedi, spread 0.55–0.6 ile çözüldü. `check.cjs`: 72 bölümün hepsi 3★ ile çözülebiliyor.
+
 ## Sıradaki adım
+- Tarayıcıda dene: süre simgeleri yerinde mi, kalın notalar okunuyor mu, ⚡⚡ on altılık hızı oynanabilir mi?
 - Yeni düet/kanon bölümlerini tarayıcıda oyna: kanonlar kulağa iyi geliyor mu (özellikle Three Blind Mice round'u ve 2 vuruşluk Morning Mood)? 13 notalı mice-C fazla uzun mu?
 - İngilizce metinleri tarayıcıda kontrol et: uzun satırlar kartlara sığıyor mu?
 - Yeni 16 bölümü tarayıcıda oyna: zorluk sırası doğru mu, haritalar okunaklı mı (10×10'da kareler yaklaşık 38 px)? İnce Do'nun rengi (açık pembe) Si'den ayırt ediliyor mu?

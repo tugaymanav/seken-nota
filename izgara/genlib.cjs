@@ -5,7 +5,7 @@
 const SN = require('./core.js');
 const { solveLevel } = require('./solver.cjs');
 
-const CH = { Do: 'd', Re: 'r', Mi: 'm', Fa: 'f', Sol: 's', La: 'l', Si: 't', "Do'": 'D' };
+const CH = Object.fromEntries(Object.entries(require('./core.js').NOTES).map(([ch, n]) => [n, ch]));   // nota adı → harita harfi
 const START = { '1,0': '>', '-1,0': '<', '0,-1': '^', '0,1': 'v' };
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 

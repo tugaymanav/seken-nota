@@ -5,17 +5,33 @@
 
 const W = 420, H = 780;
 const LEVELS = window.SN_LEVELS, SONGS = window.SN_SONGS, SONG = window.SN_SONG;
-const FREQ = { Do: 261.63, Re: 293.66, Mi: 329.63, Fa: 349.23, Sol: 392.0, La: 440.0, Si: 493.88, "Do'": 523.25 };
-const COL = { Do: '#ff6b6b', Re: '#ffa94d', Mi: '#ffd43b', Fa: '#69db7c', Sol: '#4dabf7', La: '#b197fc', Si: '#f783ac', "Do'": '#ffc9c9' };   // ince Do: Do'nun açık tonu
-// Ekranda gösterilen nota adı (İngilizce harf adları); iç kimlikler Do/Re/Mi olarak kalır.
-const NN = n => ({ Do: 'C', Re: 'D', Mi: 'E', Fa: 'F', Sol: 'G', La: 'A', Si: 'B', "Do'": "C'" }[n] || n);
+// Notalar: Do..Si + diyez (#) / bemol (b) + oktav işareti (' ince, , kalın). Kimlikler SN.NOTES'tan gelir.
+const STEP = { Do: 0, Re: 2, Mi: 4, Fa: 5, Sol: 7, La: 9, Si: 11 };
+const BASE_COL = { Do: '#ff6b6b', Re: '#ffa94d', Mi: '#ffd43b', Fa: '#69db7c', Sol: '#4dabf7', La: '#b197fc', Si: '#f783ac' };
+const LETTER = { Do: 'C', Re: 'D', Mi: 'E', Fa: 'F', Sol: 'G', La: 'A', Si: 'B' };
+const ORDER = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+const parseNote = n => { const m = /^(Do|Re|Mi|Fa|Sol|La|Si)(#|b)?([',])?$/.exec(n); return m && { base: m[1], acc: m[2] || '', oct: m[3] === "'" ? 1 : m[3] === ',' ? -1 : 0 }; };
+const mixHex = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b);
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const FREQ = {}, COL = {};
+for (const n of Object.values(SN.NOTES)) {
+  const p = parseNote(n), semi = STEP[p.base] + (p.acc === '#' ? 1 : p.acc === 'b' ? -1 : 0) + 12 * p.oct;
+  FREQ[n] = 261.63 * Math.pow(2, semi / 12);
+  let c = BASE_COL[p.base];
+  if (p.acc) c = mixHex(c, BASE_COL[ORDER[(ORDER.indexOf(p.base) + (p.acc === '#' ? 1 : 6)) % 7]], 0.5);   // komşu notanın rengine yarı yarıya
+  COL[n] = p.oct > 0 ? mixHex(c, '#ffffff', 0.6) : p.oct < 0 ? mixHex(c, '#1b1530', 0.35) : c;         // ince: açık, kalın: koyu
+}
+// Ekranda gösterilen nota adı: C D E… ♯ ♭, ince oktav C', kalın oktav G,
+const INK = n => { const p = parseNote(n); return p && p.oct < 0 ? '#ffffff' : '#1b1530'; };   // kalın notalar koyu: yazı beyaz
+const NN = n => { const p = parseNote(n); return p ? LETTER[p.base] + (p.acc === '#' ? '♯' : p.acc === 'b' ? '♭' : '') + (p.oct > 0 ? "'" : p.oct < 0 ? ',' : '') : n; };
 const GOLD = '#ffd43b', TEXT = '#f1efff', MUTED = '#9d97c7';
 
 // ---------- Kayıt ----------
 const KEY = 'sekenNota.dilim.v1';
 let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {} }; })();
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
-const unlocked = i => i === 0 || !!save.best[LEVELS[i - 1].id];
+// açık: öncekini bitirdiysen, ya da bu ya da sonraki bir bölümü bitirdiysen (araya yeni bölüm eklenince ilerleme kilitlenmesin)
+const unlocked = i => i === 0 || !!save.best[LEVELS[i - 1].id] || LEVELS.slice(i).some(l => save.best[l.id]);
 const totalStars = () => LEVELS.reduce((a, l) => a + (save.best[l.id] ? save.best[l.id].stars : 0), 0);
 
 // ---------- Ses ----------
@@ -168,7 +184,7 @@ function drawTitle(now) {
     const hit = k === i && f < 0.25, lift = hit ? 4 * (1 - f / 0.25) : 0;
     rr(x0 + k * s + 4, y0 + 4 + lift, s - 8, s - 8, 12); ctx.fillStyle = shade(COL[n], -0.45); ctx.fill();
     rr(x0 + k * s + 4, y0 + lift, s - 8, s - 8, 12); ctx.fillStyle = hit ? shade(COL[n], 0.3) : COL[n]; ctx.fill();
-    text(NN(n), x0 + k * s + s / 2, y0 + s / 2 + 1 + lift, 15, '#1b1530', 700);
+    text(NN(n), x0 + k * s + s / 2, y0 + s / 2 + 1 + lift, 15, INK(n), 700);
   });
   const bx = x0 + (i + f) * s + s / 2, by = y0 - 18 - Math.sin(f * Math.PI) * 46;
   ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 18; circle(bx, by, 9); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
@@ -190,10 +206,10 @@ function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
 // ================= HARİTA =================
 // Her şarkı bir sayfa (bölge); oklarla şarkılar arasında gezilir.
 const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d',
-  dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066' };
+  dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066', elise: '#99e9f2', mk: '#ff922b' };
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
-const songOpen = si => si === 0 || songDone(SONGS[si - 1].id);
+const songOpen = si => si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
 let mapSong = 0, mapSlide = 0;
 function currentSong() {                                   // ilk bitmemiş şarkı
   const i = SONGS.findIndex(s => !songDone(s.id));
@@ -477,7 +493,7 @@ function drawGame(now, dt) {
   // ---- üst çubuk ----
   roundIcon(34, 38, 18, '‹', () => { silence(); go(toMap); });
   text(LV.title, W / 2, 36, 20, TEXT, 800);
-  text(`${SONG[LV.song].title} · Level ${li + 1}${LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
+  text(`${SONG[LV.song].title} · Level ${li + 1}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
   // ayna sayacı
   const left = LV.mirrors - used();
   rr(W - 70, 22, 54, 34, 17); ctx.fillStyle = '#ffffff14'; ctx.fill();
@@ -665,7 +681,8 @@ function drawMelody(now, res) {
     circle(xs[i], y, R * pop); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
     if (!lit) { circle(xs[i], y, R * pop - 3); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
     if (bad) { circle(xs[i], y, R + 3); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 3; ctx.stroke(); }
-    text(NN(note), xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? '#1b1530' : c, 800);
+    text(NN(note), xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? INK(note) : c, 800);
+    if (!two && LV.durs && LV.durs[i]) noteGlyph(xs[i], y - R - 7, LV.durs[i], 0.8, lit ? '#fff' : '#8d88ad');
   }
 }
 
@@ -695,8 +712,8 @@ function drawCell(r, c, now) {
     ctx.fillStyle = fk ? (fl.ok ? shade(col, 0.35 * fk) : '#ff6b6b') : col; ctx.fill();
     rr(x + p + 6, y + p + 4 - lift, cs - p * 2 - 12, (cs - p * 2) * 0.3, 8); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
     const m = k.fixed || mirrors[r + ',' + c];
-    if (m) text(NN(k.note), x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), '#1b1530', 800, 'left');
-    else text(NN(k.note), x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.27), '#1b1530', 800);
+    if (m) text(NN(k.note), x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), INK(k.note), 800, 'left');
+    else text(NN(k.note), x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.27), INK(k.note), 800);
   } else {
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = fk ? '#ffffff30' : '#1e1940'; ctx.fill();
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.strokeStyle = '#2d2760'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -781,7 +798,7 @@ function drawDuet(now, resAll, t, t2) {
       if (!lit) { circle(xs[i], y, R - 2.5); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
       if (bad) { circle(xs[i], y, R + 2.5); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (b) { circle(xs[i], y, R + 1.5); ctx.strokeStyle = GOLD2 + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
-      text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? '#1b1530' : c, 800);
+      text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);
     });
   });
 }
@@ -796,9 +813,31 @@ function drawIntroDuet(y) {
       const px = x0 + acc * unit; acc += p.beats[i] || 0;
       circle(px, py, R); ctx.fillStyle = COL[no]; ctx.fill();
       if (b) { circle(px, py, R + 1.5); ctx.strokeStyle = GOLD2; ctx.lineWidth = 1.5; ctx.stroke(); }
-      text(NN(no), px, py + 4, R < 12 ? 8 : 10, '#1b1530', 800);
+      text(NN(no), px, py + 4, R < 12 ? 8 : 10, INK(no), 800);
     });
   });
+}
+
+// ---------- Süre simgesi ----------
+const GLYPH_Q = [6, 4, 3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25];
+function noteGlyph(x, y, q, k, col) {
+  q = GLYPH_Q.reduce((a, b) => Math.abs(b - q) < Math.abs(a - q) ? b : a);
+  const dotted = [6, 3, 1.5, 0.75, 0.375].includes(q), base = dotted ? q / 1.5 : q;
+  const hw = 4.2 * k, hh = 3.1 * k, sh = 13 * k;
+  ctx.save(); ctx.translate(x - 2 * k, y);
+  ctx.beginPath(); ctx.ellipse(0, 0, hw, hh, -0.35, 0, Math.PI * 2);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6 * k;
+  if (base >= 2) ctx.stroke(); else ctx.fill();
+  if (base < 4) {
+    ctx.beginPath(); ctx.moveTo(hw - 0.8 * k, -0.5 * k); ctx.lineTo(hw - 0.8 * k, -sh); ctx.stroke();
+    const flags = base <= 0.25 ? 2 : base <= 0.5 ? 1 : 0;
+    for (let i = 0; i < flags; i++) {
+      const fy = -sh + i * 4 * k;
+      ctx.beginPath(); ctx.moveTo(hw - 0.8 * k, fy); ctx.quadraticCurveTo(hw + 5 * k, fy + 3 * k, hw + 4 * k, fy + 8 * k); ctx.stroke();
+    }
+  }
+  if (dotted) { ctx.beginPath(); ctx.arc(hw + 4 * k, -1 * k, 1.5 * k, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
 }
 
 // ---------- Öğretici ----------
@@ -840,9 +879,10 @@ function drawIntro(now) {
   const s = Math.min(38, 300 / per);
   LV.notes.forEach((no, i) => {
     const row = i < split ? 0 : 1, m = row ? n - split : split, j = row ? i - split : i;
-    const px = W / 2 - (m * s) / 2 + j * s + s / 2, py = split < n ? y + 108 + row * 32 : y + 124;
+    const px = W / 2 - (m * s) / 2 + j * s + s / 2, py = split < n ? y + 100 + row * 40 : y + 116;
     circle(px, py, s * 0.4); ctx.fillStyle = COL[no]; ctx.fill();
-    text(NN(no), px, py + 4, s < 30 ? 9 : s < 34 ? 10 : 12, '#1b1530', 800);
+    text(NN(no), px, py + 4, s < 30 ? 9 : s < 34 ? 10 : 12, INK(no), 800);
+    if (LV.durs && LV.durs[i]) noteGlyph(px, py + s * 0.4 + 15, LV.durs[i], s < 30 ? 0.8 : 1, '#cfc9f2');
   });
   }
   (LV.intro || []).forEach((l, i) => text(l, W / 2, y + 180 + i * 24, 15, i === 0 && LV.isNew ? GOLD : '#d6d2f5', 600));
@@ -907,6 +947,9 @@ const CHORDS = {
   C: { notes: ['Do', 'Mi', 'Sol'], f: [130.81, 164.81, 196.0] },
   F: { notes: ['Fa', 'La', 'Do'], f: [174.61, 220.0, 261.63] },
   G: { notes: ['Sol', 'Si', 'Re'], f: [146.83, 196.0, 246.94] },
+  Am: { notes: ['La', 'Do', 'Mi'], f: [110.0, 130.81, 164.81] },
+  Dm: { notes: ['Re', 'Fa', 'La'], f: [146.83, 174.61, 220.0] },
+  E: { notes: ['Mi', 'Sol#', 'Si'], f: [164.81, 207.65, 246.94] },
 };
 let reward = null;
 function startReward(songId, fresh) {
@@ -923,11 +966,12 @@ function startReward(songId, fresh) {
       if (t2 > t) { beat += (t2 - t) / spb; t = t2; }
     }
   });
-  let prev = 'C';
+  const keys = s.chords || ['C', 'G', 'F'], home = keys[0];       // minör şarkılar: Am, E, Dm
+  let prev = home;
   for (let b = 0; !s.harm && b < beat; b += 2) {
-    const e = ev.filter(x => x.beat <= b + 1e-9).pop(), n = e.n.replace("'", '');   // ince Do = Do
-    let ch = CHORDS[prev].notes.includes(n) ? prev : ['C', 'G', 'F'].find(c => CHORDS[c].notes.includes(n)) || 'C';
-    if (b + 2 >= beat) ch = 'C';
+    const e = ev.filter(x => x.beat <= b + 1e-9).pop(), n = e.n.replace(/[',]/g, '');   // oktav farkı akoru değiştirmez
+    let ch = CHORDS[prev].notes.includes(n) ? prev : keys.find(c => CHORDS[c].notes.includes(n)) || prev;
+    if (b + 2 >= beat) ch = home;
     playPad(CHORDS[ch].f, 0.7 + b * spb, 2 * spb + 0.25, 0.045);
     prev = ch;
   }
@@ -954,7 +998,7 @@ function drawReward(now) {
     const e = reward.ev[cur], age = t - e.t, k = 1 + Math.max(0, 1 - age * 5) * 0.18;
     ctx.save(); ctx.shadowColor = COL[e.n]; ctx.shadowBlur = 40;
     circle(W / 2, 380, 78 * k); ctx.fillStyle = COL[e.n]; ctx.fill(); ctx.restore();
-    text(NN(e.n), W / 2, 394, 38, '#1b1530', 800);
+    text(NN(e.n), W / 2, 394, 38, INK(e.n), 800);
   }
   drawParts(DT);
   // ilerleme
