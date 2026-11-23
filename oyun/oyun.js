@@ -40,9 +40,9 @@ function ac() {
   if (!AC) {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
-    // hafif yankı: geri beslemeli gecikme
+    // çok hafif oda hissi: kısa, az geri beslemeli gecikme
     const d = AC.createDelay(), fb = AC.createGain(), wet = AC.createGain(), lp = AC.createBiquadFilter();
-    d.delayTime.value = 0.23; fb.gain.value = 0.32; wet.gain.value = 0.22; lp.type = 'lowpass'; lp.frequency.value = 2400;
+    d.delayTime.value = 0.11; fb.gain.value = 0.12; wet.gain.value = 0.07; lp.type = 'lowpass'; lp.frequency.value = 2000;
     master.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(AC.destination);
   }
   if (AC.state === 'suspended') AC.resume();
