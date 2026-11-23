@@ -3,7 +3,7 @@
 Bu dosya her çalışma oturumunun sonunda güncellenir ve commit'lenir. Ev ve iş bilgisayarı arasında "nerede kalmıştık?" sorusunun cevabı burada.
 
 ## Oyun nedir?
-Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya ayna koyar (dokundukça döner: / — \ |, sonra kalkar). Amaç: şarkı cümlesini doğru sırada ve doğru ritimde çaldırmak. Yıldızlar: 1★ doğru notalar, 2★ doğru ritim, 3★ en fazla "par" kadar ayna. Arayüz Türkçe; vanilla JS ve canvas kullanılıyor, derleme adımı yok.
+Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya ayna koyar (dokundukça döner: / — \ |, sonra kalkar). Amaç: şarkı cümlesini doğru sırada ve doğru ritimde çaldırmak. Yıldızlar: 1★ doğru notalar, 2★ doğru ritim, 3★ en fazla "par" kadar ayna. Arayüz İngilizce (23 Kasım 2026'dan beri; oyunun ekrandaki adı "Bouncing Notes"); vanilla JS ve canvas kullanılıyor, derleme adımı yok.
 
 ## Klasörler
 - `oyun/`: asıl oyun. Tarayıcıda `oyun/index.html` dosyasını aç.
@@ -35,7 +35,11 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
   - Üretim notları: row-B ve row-D ilk denemede üretilemedi (kısa aralıklar 10×10'a yayılamıyor), `k: 2` ile çözüldü. lb-A'nın kolaylık değeri 1.00, yani kendi grubuna göre kolay; bölümün başı olduğu için bilerek bırakıldı. En uzun üretimler lb-C, ab-C ve ab-D (her biri yaklaşık 4–5 dk). `check.cjs`: 47 bölümün hepsi 3★ ile çözülebiliyor, her birinin tek bir 3★ çözümü var.
   - Tarayıcıda henüz oynanıp test edilmedi.
 
+  - Aynı gün: oyunun tamamı İngilizceye çevrildi (arayüz, şarkı/bölüm adları, tanıtım metinleri). Nota adları ekranda harf olarak görünür (C D E F G A B, ince Do = C'); kodda ve haritalarda kimlikler Do/Re/Mi olarak kaldı, çeviri `oyun.js`'teki `NN()` fonksiyonunda. Kayıt anahtarı değişmedi, ilerleme korunur. Şarkılar: Twinkle Twinkle, By the Moonlight, Mary Had a Little Lamb, Are You Sleeping?, Ode to Joy, Jingle Bells, Master Tour, Two Voices, Lightly Row, London Bridge, Old MacDonald, Row Your Boat.
+  - Bölüm 39 (ab-A, The Farm) çözümü kullanıcıya verildi: aynalar (satır,sütun 1'den) (2,8) \, (4,8) /, (4,7) /, (8,7) \, (10,9) /.
+
 ## Sıradaki adım
+- İngilizce metinleri tarayıcıda kontrol et: uzun satırlar kartlara sığıyor mu?
 - Yeni 16 bölümü tarayıcıda oyna: zorluk sırası doğru mu, haritalar okunaklı mı (10×10'da kareler yaklaşık 38 px)? İnce Do'nun rengi (açık pembe) Si'den ayırt ediliyor mu?
 - Beğenilmeyen haritaları `seed` değiştirip yeniden üret.
 - Fikirler: zor şarkılar için yeni bir mekanik; Sür Sür Kayığı ödül çalımını kanon olarak çalmak; ana menüde zor bölüme geçiş göstergesi.
