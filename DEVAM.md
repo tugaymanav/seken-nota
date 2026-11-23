@@ -43,6 +43,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 ## Enstrümanlar
 - `oyun.js` `SYNTH`: Music Box, Piano, Guitar ve Harp (Karplus-Strong tel), Violin, Flute, Trumpet, Organ, Marimba, 8-bit. Hepsi Web Audio sentezi, ses dosyası yok. Seçim başlık ekranında (‹ ad ›) ve harita üst çubuğundaki simgede; `save.instrument`'a kaydedilir.
 - `playNote(f, vol, when, dur)`: dur ile keman/flüt/trompet/org notayı süresi kadar tutar. `LOUD` = enstrüman başına ses dengesi (testteki RMS ölçümüne göre).
+- Yankı: `ac()` içindeki tek gecikme hattı (master'a bağlı, tüm enstrümanları etkiler). 23 Kasım 2026'dan beri 0.11 sn, geri besleme 0.12, ıslak 0.07 (eskisi 0.23 / 0.32 / 0.22, fazla yankılıydı).
 
 ## Tarayıcı testi
 - `node oyun/check.cjs --json > cozumler.json` sonra `node oyun/tarayici-test.cjs <çıktı> --cozumler cozumler.json [--oyna id,id] [--resim]`.
@@ -71,8 +72,10 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün (4. tur): 10 yeni şarkı, 30 bölüm (toplam 102), hepsi ilk denemede üretildi. Yeni notalar: kalın Fa# (`7`), ince Fa (`F`). Ödül akorları tona göre (`chords`: D, Bb, A, B, Em… eklendi). 10 enstrüman. Tarayıcı testi eklendi ve çalıştırıldı: yükleme hatasız, 102/102 bölüm oyunda 3★, 9 bölüm gerçek zamanlı oynatıldı (hepsi 3★), enstrümanların tepe değeri 1'in altında. Testte bulunup düzeltilenler: haritada 28 şarkı noktası ekrandan taşıyordu; uzun düetlerde melodi çubuğundaki harfler üst üste biniyordu (çok küçük dairede artık yalnız renk).
 
+  - Aynı gün (5. tur): kullanıcı enstrümanları dinledi, tınılar iyi ama yankı fazlaydı. Yankı belirgin azaltıldı (Enstrümanlar bölümüne bak). check ve tarayıcı testi temiz. Test çıktısı (`oyun/test-cikti/`) yanlışlıkla commit'lenmişti, depodan çıkarıldı ve .gitignore'a eklendi.
+
 ## Sıradaki adım
-- Enstrümanları kulakla dinle (test yalnız düzeyi ölçer, tınıyı değil); beğenilmeyenin `SYNTH` ayarı değişir.
+- Yeni yankı ayarını dinle: hâlâ fazlaysa ıslak sinyal 0.04'e inebilir, tamamen kuru isteniyorsa yankı hattı kaldırılabilir.
 - Tarayıcıda dene: süre simgeleri yerinde mi, kalın notalar okunuyor mu, ⚡⚡ on altılık hızı oynanabilir mi?
 - Yeni düet/kanon bölümlerini tarayıcıda oyna: kanonlar kulağa iyi geliyor mu (özellikle Three Blind Mice round'u ve 2 vuruşluk Morning Mood)? 13 notalı mice-C fazla uzun mu?
 - İngilizce metinleri tarayıcıda kontrol et: uzun satırlar kartlara sığıyor mu?
