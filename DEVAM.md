@@ -18,7 +18,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
 - Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
 
-## İlerleme (18 şarkı, 72 bölüm)
+## İlerleme (28 şarkı, 102 bölüm)
 1–6. Parlak Yıldız, Ay Işığında, Mary'nin Kuzusu, Tembel Çocuk, Neşeye Övgü, Çan Sesleri: ana yol, mekanikler sırayla açılır (ayna, es, duvar, sekme, sabit ayna, hızlı top).
 7. Usta Turu: sis ve kesişen yollar.
 8. İki Ses: iki top, düet ve kanon.
@@ -37,6 +37,17 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 17–18. **Diyez ve bemol (23 Kasım 2026'da eklendi):**
    - Für Elise (`fe-1..4`): diyezler (G♯, D♯'), on altılık = çeyrek vuruş (`k: 4`, "⚡⚡ very fast ball"); fe-4 sisli.
    - Mountain King (`mk-1..4`): bemol (B♭,) ve D♯; mk-4 final düet, altın top bas partisini çalar. Ödül çalımında La minör akorlar (`chords`).
+
+19–28. **Tonlar (23 Kasım 2026'da eklendi), şarkı başına 3 bölüm (2 solo + 1 düet/kanon):** Auld Lang Syne, Brahms' Lullaby, Amazing Grace (Do majör) · Yankee Doodle (Re majör, F♯ C♯) · Clementine (Fa majör, B♭) · Minuet in G (Sol majör, kalın F♯) · Eine kleine Nachtmusik (Sol majör, akor notalarından kanon) · Spring (Mi majör) · Greensleeves (La minör, ince F) · The Entertainer (kromatik, senkop, on altılık).
+
+## Enstrümanlar
+- `oyun.js` `SYNTH`: Music Box, Piano, Guitar ve Harp (Karplus-Strong tel), Violin, Flute, Trumpet, Organ, Marimba, 8-bit. Hepsi Web Audio sentezi, ses dosyası yok. Seçim başlık ekranında (‹ ad ›) ve harita üst çubuğundaki simgede; `save.instrument`'a kaydedilir.
+- `playNote(f, vol, when, dur)`: dur ile keman/flüt/trompet/org notayı süresi kadar tutar. `LOUD` = enstrüman başına ses dengesi (testteki RMS ölçümüne göre).
+
+## Tarayıcı testi
+- `node oyun/check.cjs --json > cozumler.json` sonra `node oyun/tarayici-test.cjs <çıktı> --cozumler cozumler.json [--oyna id,id] [--resim]`.
+- Başsız Chrome/Edge'i DevTools protokolüyle sürer (paket gerekmez): yükleme hataları, enstrümanların çevrimdışı ses ölçümü, her bölümün çözümü oyunun kendi kurallarıyla 3★ mı, gerçek zamanlı oynatma, ekran görüntüleri.
+- Git Bash'te Node'a yol verirken `cygpath -m` kullan.
 
 ## Nota sistemi
 - Harita harfleri (`izgara/core.js` NOTES): d r m f s l t = Do..Si, D = Do', kalın g a b j = Sol, La, Si, Sib,; diyez/bemol 1 3 4 5 6 = Do# Re# Fa# Sol# Sib; ince R 8 M = Re' Re#' Mi'.
@@ -58,7 +69,10 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün (3. tur): melodi düzeltmeleri (Old MacDonald kalın oktava iner, Jingle Bells noktalı ritim + eksik Mi + ikinci bitiş, Morning Mood 3–4. cümle, Frère Jacques'a ding dang dong, Ay Işığında ve Neşeye Övgü'ye orta bölüm). Usta Turu (u5) ve İki Ses (i6) eski sade cümleleri tutar, haritaları değişmedi. Yeni bölüm fj-D (kalın notaları tanıtır). Yeniden üretilen haritalar: jb-A, jb-B, jb-D, ab-A, ab-C, ab-E, morn-B, morn-C, morn-K. fe-2, mk-1 ve mk-2 yan yana notalar yüzünden ilk denemede üretilemedi, spread 0.55–0.6 ile çözüldü. `check.cjs`: 72 bölümün hepsi 3★ ile çözülebiliyor.
 
+  - Aynı gün (4. tur): 10 yeni şarkı, 30 bölüm (toplam 102), hepsi ilk denemede üretildi. Yeni notalar: kalın Fa# (`7`), ince Fa (`F`). Ödül akorları tona göre (`chords`: D, Bb, A, B, Em… eklendi). 10 enstrüman. Tarayıcı testi eklendi ve çalıştırıldı: yükleme hatasız, 102/102 bölüm oyunda 3★, 9 bölüm gerçek zamanlı oynatıldı (hepsi 3★), enstrümanların tepe değeri 1'in altında. Testte bulunup düzeltilenler: haritada 28 şarkı noktası ekrandan taşıyordu; uzun düetlerde melodi çubuğundaki harfler üst üste biniyordu (çok küçük dairede artık yalnız renk).
+
 ## Sıradaki adım
+- Enstrümanları kulakla dinle (test yalnız düzeyi ölçer, tınıyı değil); beğenilmeyenin `SYNTH` ayarı değişir.
 - Tarayıcıda dene: süre simgeleri yerinde mi, kalın notalar okunuyor mu, ⚡⚡ on altılık hızı oynanabilir mi?
 - Yeni düet/kanon bölümlerini tarayıcıda oyna: kanonlar kulağa iyi geliyor mu (özellikle Three Blind Mice round'u ve 2 vuruşluk Morning Mood)? 13 notalı mice-C fazla uzun mu?
 - İngilizce metinleri tarayıcıda kontrol et: uzun satırlar kartlara sığıyor mu?

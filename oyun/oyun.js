@@ -59,10 +59,142 @@ function tone(type, f, vol, attack, decay, when = 0) {
   o.start(t); o.stop(t + decay + 0.05);
   voices.push(g);
 }
-function playNote(f, vol = 0.42, when = 0) {           // müzik kutusu / marimba
-  tone('sine', f, vol, 0.004, 1.3, when);
-  tone('sine', f * 4, vol * 0.2, 0.002, 0.18, when);
-  tone('triangle', f * 2, vol * 0.1, 0.003, 0.5, when);
+// ---------- Enstrümanlar ----------
+// Hepsi Web Audio ile sentezlenir (ses dosyası yok, indirme boyutu değişmez).
+// Her biri (f, vol, t, dur): f frekans, t mutlak zaman (AC saati), dur notanın süresi (sn; sürekli sesler için).
+const INSTRUMENTS = [
+  { id: 'box', name: 'Music Box', icon: '🎶' },
+  { id: 'piano', name: 'Piano', icon: '🎹' },
+  { id: 'guitar', name: 'Guitar', icon: '🎸' },
+  { id: 'harp', name: 'Harp', icon: '✨' },
+  { id: 'violin', name: 'Violin', icon: '🎻' },
+  { id: 'flute', name: 'Flute', icon: '🌬️' },
+  { id: 'trumpet', name: 'Trumpet', icon: '🎺' },
+  { id: 'organ', name: 'Organ', icon: '⛪' },
+  { id: 'marimba', name: 'Marimba', icon: '🥢' },
+  { id: 'chip', name: '8-bit', icon: '👾' },
+];
+const instrument = () => INSTRUMENTS.find(x => x.id === save.instrument) || INSTRUMENTS[0];
+// zarf: 0'dan vol'e attack'te çıkar, sustain'e iner, rel ile söner; dönen gain'e kaynak bağlanır
+function env(a, t, vol, attack, hold, rel, sustain = 1) {
+  const g = a.createGain(); g.connect(master); voices.push(g);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  if (sustain < 1) g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * sustain), t + attack + hold * 0.5);
+  g.gain.setValueAtTime(Math.max(0.0001, vol * sustain), t + attack + hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + rel);
+  return g;
+}
+function osc(a, type, f, t, end, dest, detune = 0) {
+  const o = a.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune;
+  o.connect(dest); o.start(t); o.stop(end); return o;
+}
+function vibrato(a, o, f, t, end, rate, depth, delay) {      // gecikmeli titreşim (keman, flüt, trompet)
+  const l = a.createOscillator(), g = a.createGain(); l.frequency.value = rate;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(f * depth, t + delay);
+  l.connect(g); g.connect(o.frequency); l.start(t); l.stop(end);
+}
+let NOISE = null;
+function noise(a) {                                         // kısa beyaz gürültü (çekiç, nefes)
+  if (!NOISE || NOISE.sampleRate !== a.sampleRate) {
+    NOISE = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate);
+    const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return NOISE;
+}
+// Karplus-Strong telli çalgı: gürültü patlaması, gecikme döngüsünde süzülür (gitar, arp). Frekans başına önbellek.
+const KS = {};
+function pluck(a, f, bright, decay) {
+  const key = a.sampleRate + ':' + f.toFixed(2) + ':' + bright;
+  if (KS[key]) return KS[key];
+  const sr = a.sampleRate, len = Math.floor(sr * decay), buf = a.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  const N = Math.max(2, Math.round(sr / f)), ring = new Float32Array(N);
+  for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
+  let prev = 0; for (let i = 0; i < N; i++) { prev = prev + (ring[i] - prev) * bright; ring[i] = prev; }   // tını: yumuşak tel
+  const loss = Math.pow(0.001, 1 / (f * decay));             // decay saniyede ~-60 dB
+  for (let i = 0, p = 0; i < len; i++) {
+    const nx = (p + 1) % N, v = ring[p];
+    d[i] = v; ring[p] = (v + ring[nx]) * 0.5 * loss; p = nx;
+  }
+  let mx = 0; for (let i = 0; i < Math.min(len, N * 4); i++) mx = Math.max(mx, Math.abs(d[i]));
+  if (mx > 0) for (let i = 0; i < len; i++) d[i] /= mx;
+  return (KS[key] = buf);
+}
+const SYNTH = {
+  box(a, f, vol, t) {                                        // müzik kutusu: çan gibi sinüsler
+    osc(a, 'sine', f, t, t + 1.4, env(a, t, vol, 0.004, 0, 1.3));
+    osc(a, 'sine', f * 4, t, t + 0.25, env(a, t, vol * 0.2, 0.002, 0, 0.18));
+    osc(a, 'triangle', f * 2, t, t + 0.55, env(a, t, vol * 0.1, 0.003, 0, 0.5));
+  },
+  piano(a, f, vol, t) {                                      // piyano: harmonikler, tizler hızlı söner, çekiç sesi
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(9000, f * 9), t); lp.frequency.exponentialRampToValueAtTime(Math.max(400, f * 2.5), t + 0.6);
+    const g = env(a, t, vol * 0.9, 0.003, 0, 2.4); lp.connect(g);
+    [[1, 1], [2, 0.5], [3, 0.22], [4, 0.12], [5, 0.05]].forEach(([h, amp], i) => {
+      const pg = a.createGain(); pg.gain.setValueAtTime(amp, t); pg.gain.exponentialRampToValueAtTime(amp * 0.02, t + 2.2 / (1 + i * 0.8));
+      pg.connect(lp); osc(a, i ? 'sine' : 'triangle', f * h, t, t + 2.5, pg, i ? 0 : 3);
+      if (!i) osc(a, 'sine', f, t, t + 2.5, pg, -3);
+    });
+    const n = a.createBufferSource(), bp = a.createBiquadFilter(); n.buffer = noise(a); bp.type = 'bandpass'; bp.frequency.value = 2600;
+    n.connect(bp); bp.connect(env(a, t, vol * 0.08, 0.001, 0, 0.03)); n.start(t); n.stop(t + 0.05);
+  },
+  guitar(a, f, vol, t) {                                     // naylon telli gitar
+    const src = a.createBufferSource(); src.buffer = pluck(a, f, 0.45, 1.8);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    src.connect(lp); lp.connect(env(a, t, vol * 1.1, 0.002, 0.2, 1.5)); src.start(t);
+  },
+  harp(a, f, vol, t) {                                       // arp: parlak tel, uzun tını
+    const src = a.createBufferSource(); src.buffer = pluck(a, f, 0.8, 2.6);
+    src.connect(env(a, t, vol * 0.9, 0.002, 0.3, 2.2)); src.start(t);
+    osc(a, 'sine', f, t, t + 2, env(a, t, vol * 0.25, 0.01, 0, 1.8));
+  },
+  violin(a, f, vol, t, dur) {                                // keman: testere dişi, yavaş giriş, titreşim
+    const hold = Math.max(0.12, dur - 0.1), end = t + 0.09 + hold + 0.3;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(4200, f * 7); lp.Q.value = 2;
+    const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2800; pk.gain.value = 5; pk.Q.value = 1.2;
+    lp.connect(pk); pk.connect(env(a, t, vol * 0.42, 0.09, hold, 0.25, 0.8));
+    [-6, 6].forEach(dt => vibrato(a, osc(a, 'sawtooth', f, t, end, lp, dt), f, t, end, 5.6, 0.007, 0.25));
+  },
+  flute(a, f, vol, t, dur) {                                 // flüt: sinüs + nefes
+    const hold = Math.max(0.1, dur - 0.08), end = t + 0.06 + hold + 0.2;
+    const g = env(a, t, vol * 0.6, 0.06, hold, 0.15, 0.85);
+    vibrato(a, osc(a, 'sine', f, t, end, g), f, t, end, 5, 0.005, 0.3);
+    osc(a, 'triangle', f * 2, t, end, env(a, t, vol * 0.06, 0.06, hold, 0.12, 0.8));
+    const n = a.createBufferSource(), bp = a.createBiquadFilter(); n.buffer = noise(a); bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 3;
+    n.connect(bp); bp.connect(env(a, t, vol * 0.12, 0.03, 0.04, 0.1)); n.start(t); n.stop(t + 0.3);
+  },
+  trumpet(a, f, vol, t, dur) {                               // trompet: açılan süzgeçli testere dişi
+    const hold = Math.max(0.1, dur - 0.08), end = t + 0.05 + hold + 0.2;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.5;
+    lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.exponentialRampToValueAtTime(Math.min(6000, f * 7), t + 0.06);
+    lp.frequency.exponentialRampToValueAtTime(Math.min(4000, f * 4.5), t + 0.3);
+    lp.connect(env(a, t, vol * 0.38, 0.04, hold, 0.12, 0.85));
+    vibrato(a, osc(a, 'sawtooth', f, t, end, lp), f, t, end, 5.2, 0.004, 0.35);
+  },
+  organ(a, f, vol, t, dur) {                                 // org: çekmeceler (alt oktav, temel, harmonikler)
+    const hold = Math.max(0.12, dur - 0.05), end = t + hold + 0.2;
+    const g = env(a, t, vol * 0.3, 0.012, hold, 0.08);
+    [[0.5, 0.5], [1, 1], [2, 0.6], [3, 0.35], [4, 0.2]].forEach(([h, amp]) => {
+      const pg = a.createGain(); pg.gain.value = amp; pg.connect(g); osc(a, 'sine', f * h, t, end, pg);
+    });
+  },
+  marimba(a, f, vol, t) {                                    // marimba: tahta tını, kısa
+    osc(a, 'sine', f, t, t + 0.8, env(a, t, vol, 0.002, 0, 0.7));
+    osc(a, 'sine', f * 4, t, t + 0.15, env(a, t, vol * 0.25, 0.001, 0, 0.09));
+    osc(a, 'sine', f * 10, t, t + 0.05, env(a, t, vol * 0.05, 0.001, 0, 0.03));
+  },
+  chip(a, f, vol, t, dur) {                                  // 8-bit: kare dalga, kısa kayma
+    const hold = Math.min(0.5, Math.max(0.06, dur * 0.7)), end = t + hold + 0.1;
+    const o = osc(a, 'square', f, t, end, env(a, t, vol * 0.16, 0.002, hold, 0.05, 0.7));
+    o.frequency.setValueAtTime(f * 1.02, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.03);
+  },
+};
+// tüm nota çalımları buradan geçer; dur = notanın süresi (sn)
+// ses düzeyi dengesi: tarayici-test.cjs'teki RMS ölçümüne göre (müzik kutusu = 1)
+const LOUD = { box: 1, piano: 0.6, guitar: 1.8, harp: 1.8, violin: 1.15, flute: 0.8, trumpet: 1.7, organ: 1, marimba: 1.3, chip: 2.2 };
+function playNote(f, vol = 0.42, when = 0, dur = 0.45, inst) {
+  const a = ac(), t = a.currentTime + Math.max(0, when), id = inst || instrument().id;
+  SYNTH[id](a, f, vol * LOUD[id], t, Math.min(1.6, dur));
 }
 const playShatter = when => { [2600, 3400, 4100, 5300].forEach((f, i) => tone('square', f, 0.03, 0.001, 0.12 + i * 0.03, when + i * 0.018)); tone('sawtooth', 90, 0.1, 0.005, 0.2, when); };
 const playBuzz = when => { tone('sawtooth', 98, 0.1, 0.01, 0.3, when); tone('sawtooth', 104, 0.08, 0.01, 0.3, when); };
@@ -194,7 +326,20 @@ function drawTitle(now) {
   bigButton(-110, -32, 220, 64, 'Play', GOLD);
   ctx.restore();
   region(W / 2 - 110, 558, 220, 64, () => { ac(); playPop(); go(() => { mapSong = currentSong(); scene = 'map'; }); });
+  // enstrüman seçici: ‹ ad › , dokununca değişir ve kısa bir arpej çalar
+  const ins = instrument();
+  rr(W / 2 - 120, 650, 240, 46, 23); ctx.fillStyle = '#ffffff12'; ctx.fill();
+  text('‹', W / 2 - 98, 681, 24, MUTED, 700); text('›', W / 2 + 98, 681, 24, MUTED, 700);
+  text(`${ins.icon} ${ins.name}`, W / 2, 680, 17, TEXT, 700);
+  text('sound', W / 2, 716, 11, '#6f69a0', 600);
+  region(W / 2 - 120, 650, 80, 46, () => cycleInstrument(-1));
+  region(W / 2 - 40, 650, 160, 46, () => cycleInstrument(1));
   text(`${SONGS.length} songs · ${LEVELS.length} levels · prototype`, W / 2, H - 28, 12, '#5d5788', 500);
+}
+function cycleInstrument(d) {
+  const i = INSTRUMENTS.indexOf(instrument()), n = INSTRUMENTS[(i + d + INSTRUMENTS.length) % INSTRUMENTS.length];
+  save.instrument = n.id; persist(); silence();
+  ['Do', 'Mi', 'Sol', "Do'"].forEach((x, k) => playNote(FREQ[x], 0.38, 0.03 + k * 0.16, k === 3 ? 0.6 : 0.16));
 }
 function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
   rr(x, y + 5, w, h, h / 2); ctx.fillStyle = shade(col, -0.45); ctx.fill();
@@ -265,13 +410,16 @@ function drawMap(now) {
   }
   // üst çubuk
   roundIcon(36, 39, 18, '‹', () => go(() => { scene = 'title'; }));
+  roundIcon(80, 39, 18, instrument().icon, () => cycleInstrument(1));     // enstrüman: dokun → sıradaki
   rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = '#ffffff12'; ctx.fill();
   star(W - 84, 39, 10, GOLD); text(`${totalStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700);
   // şarkılar arası oklar + noktalar
   if (mapSong > 0) roundIcon(34, 420, 22, '‹', () => { mapSong--; mapSlide = -1; playClick(); });
   if (mapSong < SONGS.length - 1) roundIcon(W - 34, 420, 22, '›', () => { mapSong++; mapSlide = 1; playClick(); });
+  // şarkı noktaları: çok şarkı varsa aralık sıkışır (ekrandan taşmasın)
+  const gap = Math.min(16, (W - 60) / SONGS.length);
   SONGS.forEach((so, k) => {
-    circle(W / 2 + (k - (SONGS.length - 1) / 2) * 16, 166, k === mapSong ? 5 : 3.5);
+    circle(W / 2 + (k - (SONGS.length - 1) / 2) * gap, 160, k === mapSong ? 4.5 : Math.min(3.5, gap * 0.25));
     ctx.fillStyle = k === mapSong ? hue : songDone(so.id) ? GOLD : '#4d4778'; ctx.fill();
   });
 }
@@ -325,7 +473,7 @@ function playTarget() {
   const times = parts.map(() => []); let end = 0;
   parts.forEach((p, b) => {
     let t = 0.05 + p.delay * spb;
-    p.notes.forEach((n, i) => { times[b].push(t); playNote(FREQ[n], b ? 0.3 : 0.42, t); t += (p.beats[i] || 1) * spb; });
+    p.notes.forEach((n, i) => { times[b].push(t); playNote(FREQ[n], b ? 0.3 : 0.42, t, (p.beats[i] || 2) * spb); t += (p.beats[i] || 1) * spb; });
     end = Math.max(end, t);
   });
   listen = { start: performance.now(), times: times[0], times2: times[1] || [], end };
@@ -362,7 +510,7 @@ function startRun() {
   }
   resAll.forEach((r, b) => r.steps.forEach(s => {
     const when = lead + (off[b] + s.t) * SPB;
-    if (s.hit !== undefined) { const h = r.hits[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when); if (!h.ok) playBuzz(when); }
+    if (s.hit !== undefined) { const h = r.hits[s.hit], nb = (VS[b] ? VS[b].lv : LV).beats[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when, (nb || 2) * SPB); if (!h.ok) playBuzz(when); }
     if (s.broken) playShatter(when);
     if (s.bounce) playKnock(when - SPB / 2 + 0.02);
     else if (s.turn && s.hit === undefined) playClick(when);
@@ -798,7 +946,7 @@ function drawDuet(now, resAll, t, t2) {
       if (!lit) { circle(xs[i], y, R - 2.5); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
       if (bad) { circle(xs[i], y, R + 2.5); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (b) { circle(xs[i], y, R + 1.5); ctx.strokeStyle = GOLD2 + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
-      text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);
+      if (R >= 7) text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
     });
   });
 }
@@ -958,11 +1106,11 @@ function startReward(songId, fresh) {
   let t = 0.7, beat = 0;
   s.order.forEach((p, pi) => {
     const t0 = t;
-    s.phrases[p].forEach(([n, d]) => { ev.push({ t, n, pi, beat }); playNote(FREQ[n], 0.4, t); t += d * spb; beat += d; });
+    s.phrases[p].forEach(([n, d]) => { ev.push({ t, n, pi, beat }); playNote(FREQ[n], 0.4, t, d * spb); t += d * spb; beat += d; });
     const h = s.harm && s.harm[p];
     if (h) {                                            // 2. ses (armoni ya da kanon)
       let t2 = t0 + h.delay * spb;
-      h.line.forEach(([n, d]) => { playNote(FREQ[n], 0.28, t2); t2 += d * spb; });
+      h.line.forEach(([n, d]) => { playNote(FREQ[n], 0.28, t2, d * spb); t2 += d * spb; });
       if (t2 > t) { beat += (t2 - t) / spb; t = t2; }
     }
   });

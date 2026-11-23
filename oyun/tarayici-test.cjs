@@ -1,0 +1,146 @@
+// Tarayıcı testi: oyunu başsız Chrome/Edge'de açar, Chrome DevTools Protokolü ile sürer (ek paket gerekmez).
+// Kullanım: node tarayici-test.cjs <çıktı-klasörü> [--cozumler cozumler.json] [--oyna id,id] [--resim]
+//   --cozumler: `node check.cjs --json > cozumler.json` çıktısı; her bölüm bu aynalarla oyunun kendi
+//               kurallarına göre denetlenir (3★ mı, çizim hata veriyor mu).
+//   --oyna:     bu bölümler gerçek zamanlı oynatılır, kazanma ekranı beklenir.
+//   --resim:    başlık, harita, tanıtım kartları ve bölümlerden ekran görüntüleri alınır.
+//   Her durumda: yükleme hataları ve enstrümanların çevrimdışı ses ölçümü.
+const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const out = path.resolve(process.argv[2] || 'test-cikti');
+const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+fs.mkdirSync(out, { recursive: true });
+const BROWSERS = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'];
+const exe = BROWSERS.find(p => fs.existsSync(p));
+if (!exe) { console.error('Chrome/Edge bulunamadı'); process.exit(1); }
+const PORT = 9300 + Math.floor(Math.random() * 500);
+const prof = path.join(out, 'profil');
+const br = spawn(exe, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run',
+  '--autoplay-policy=no-user-gesture-required', '--allow-file-access-from-files', '--window-size=420,780', 'about:blank'], { stdio: 'ignore' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ws, seq = 0; const pending = {}, errors = [];
+function send(method, params = {}) {
+  const id = ++seq; ws.send(JSON.stringify({ id, method, params }));
+  return new Promise((res, rej) => { pending[id] = { res, rej }; });
+}
+async function ev(expr) {                                      // sayfada çalıştır, sonucu döndür
+  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function shot(name) {
+  await sleep(120);
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(r.data, 'base64'));
+}
+(async () => {
+  let targets;
+  for (let i = 0; i < 50; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); if (targets.length) break; } catch (e) {} await sleep(200); }
+  const page = targets.find(t => t.type === 'page');
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r));
+  ws.addEventListener('message', m => {
+    const d = JSON.parse(m.data);
+    if (d.id && pending[d.id]) { (d.error ? pending[d.id].rej(new Error(d.error.message)) : pending[d.id].res(d.result)); delete pending[d.id]; }
+    else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
+    else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map(a => a.value || a.description).join(' '));
+  });
+  await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 420, height: 780, deviceScaleFactor: 1, mobile: false });
+  const url = 'file:///' + path.join(__dirname, 'index.html').replace(/\\/g, '/');
+  await send('Page.navigate', { url });
+  await sleep(1500);
+  const report = { yukleme: errors.slice() };
+  console.log(`Yükleme: ${errors.length ? errors.length + ' HATA\n  ' + errors.join('\n  ') : 'hatasız'}`);
+  // temiz kayıt: tüm bölümler açık olsun diye ilerleme yerine kilit atlanır
+  await ev(`localStorage.clear(); save = { best: {}, layouts: {}, tries: {}, assisted: {} }; true`);
+
+  // ---- enstrümanlar: çevrimdışı işle, tepe ve RMS ölç ----
+  const ins = await ev(`(async () => {
+    const res = [];
+    const keep = [AC, master];
+    for (const it of INSTRUMENTS) {
+      for (const [n, f] of [['Do', FREQ.Do], ['La', FREQ.La], ["Mi'", FREQ["Mi'"] || 659.25], ['Sol,', FREQ['Sol,']]]) {
+        AC = new OfflineAudioContext(1, 44100 * 2.5, 44100); master = AC.createGain(); master.connect(AC.destination);
+        SYNTH[it.id](AC, f, 0.42 * (typeof LOUD !== 'undefined' ? LOUD[it.id] : 1), 0.01, 0.5);   // oyundaki denge çarpanıyla
+        const buf = await AC.startRendering(), d = buf.getChannelData(0);
+        let pk = 0, sq = 0, nan = 0; for (const v of d) { if (!isFinite(v)) nan++; pk = Math.max(pk, Math.abs(v)); sq += v * v; }
+        // ilk 0.6 sn'nin RMS'i (algılanan yükseklik için kaba ölçü)
+        let s2 = 0; const m = Math.floor(44100 * 0.6); for (let i = 0; i < m; i++) s2 += d[i] * d[i];
+        res.push({ id: it.id, note: n, peak: +pk.toFixed(3), rms: +Math.sqrt(s2 / m).toFixed(4), nan });
+      }
+    }
+    [AC, master] = keep;
+    return res;
+  })()`);
+  const byIns = {};
+  for (const r of ins) (byIns[r.id] = byIns[r.id] || []).push(r);
+  console.log('Enstrümanlar (tepe / RMS, 4 nota):');
+  for (const [id, rs] of Object.entries(byIns)) {
+    const bad = rs.filter(r => r.nan || r.peak > 1 || r.peak < 0.02);
+    console.log(`  ${id.padEnd(8)} ${rs.map(r => `${r.note}:${r.peak}/${r.rms}`).join('  ')}${bad.length ? '  <-- SORUN' : ''}`);
+  }
+  report.enstruman = ins;
+
+  // ---- çözümler: oyunun kendi denetimiyle 3★ ----
+  const solFile = arg('--cozumler');
+  if (solFile) {
+    const sols = JSON.parse(fs.readFileSync(solFile, 'utf8'));
+    const res = await ev(`(() => {
+      const sols = ${JSON.stringify(sols)}, out = [];
+      LEVELS.forEach((l, i) => {
+        try {
+          startLevel(i); intro = null;
+          const m = sols[l.id];
+          if (!m) { out.push({ id: l.id, i, err: 'çözüm yok' }); return; }
+          mirrors = { ...m }; refresh();
+          const ok = pvs.every(r => r.outcome === 'ok');
+          const rh = pvs.every((r, b) => !LV.rhythm || SN.rhythm(VS[b].lv, r, LV.tempo).ok);
+          drawGame(performance.now(), 0.016);                    // çizim hata vermemeli
+          out.push({ id: l.id, i, ok, rh, used: used(), par: LV.par, stars: ok ? 1 + (rh ? 1 : 0) + (used() <= LV.par ? 1 : 0) : 0 });
+        } catch (e) { out.push({ id: l.id, i, err: String(e && e.stack || e) }); }
+      });
+      scene = 'title';
+      return out;
+    })()`);
+    const bad = res.filter(r => r.err || r.stars !== 3);
+    console.log(`Çözümler: ${res.length - bad.length}/${res.length} bölüm oyunda 3★`);
+    bad.forEach(r => console.log('  SORUN', r.i + 1, r.id, r.err || JSON.stringify(r)));
+    report.cozumler = res;
+  }
+
+  // ---- gerçek zamanlı oynatma ----
+  const play = arg('--oyna');
+  if (play && solFile) {
+    const sols = JSON.parse(fs.readFileSync(solFile, 'utf8'));
+    for (const id of play.split(',')) {
+      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null; mirrors = ${JSON.stringify(sols[id])}; refresh(); startRun(); return { i, end: run.end }; })()`);
+      await sleep(r.end * 1000 + 1500);
+      const w = await ev(`win ? { stars: win.stars, st: win.st } : { banner: banner && banner.msg, mode }`);
+      console.log(`Oynatma ${r.i + 1} ${id}: ${w.stars ? w.stars + '★' : 'KAZANILMADI ' + JSON.stringify(w)}`);
+      if (w.stars) await shot(`kazan-${id}`);
+    }
+  }
+
+  // ---- ekran görüntüleri ----
+  if (process.argv.includes('--resim')) {
+    const sols = solFile ? JSON.parse(fs.readFileSync(solFile, 'utf8')) : {};
+    await ev(`scene = 'title'; true`); await sleep(400); await shot('01-baslik');
+    const ids = (arg('--bolumler') || 'v2,fj-D,jb-B,i4,ab-A,row-K,fe-1,mk-1,mk-4,yd-1,nk-3,sp-1,gs-1,en-1').split(',');
+    for (const id of ids) {
+      const ok = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); if (i < 0) return false; startLevel(i); return true; })()`);
+      if (!ok) continue;
+      await sleep(700); await shot(`tanitim-${id}`);
+      await ev(`intro = null; mirrors = ${JSON.stringify(sols[id] || {})}; refresh(); true`);
+      await sleep(300); await shot(`bolum-${id}`);
+    }
+    for (const sid of (arg('--haritalar') || 'star,elise,green').split(',')) {
+      await ev(`mapSong = SONGS.findIndex(s => s.id === '${sid}'); scene = 'map'; mapSlide = 0; true`); await sleep(500); await shot(`harita-${sid}`);
+    }
+    await ev(`startReward('mk', true); true`); await sleep(2500); await shot('odul-mk');
+  }
+  const after = errors.slice(report.yukleme.length);
+  console.log(`Çalışma sırasında hata: ${after.length ? after.length + '\n  ' + after.slice(0, 10).join('\n  ') : 'yok'}`);
+  fs.writeFileSync(path.join(out, 'rapor.json'), JSON.stringify(report, null, 1));
+  ws.close(); br.kill();
+  process.exit(0);
+})().catch(e => { console.error('TEST HATASI:', e.stack || e); br.kill(); process.exit(1); });

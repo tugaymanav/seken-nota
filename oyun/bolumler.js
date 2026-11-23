@@ -219,6 +219,88 @@
   SONG.mk.phrases.AB = cat(SONG.mk.phrases.A, SONG.mk.phrases.B);
   SONG.mk.phrases.CD = cat(SONG.mk.phrases.C, SONG.mk.phrases.D);
 
+  // ======== TONLAR: 10 kamu malı şarkı, farklı tonlarda (Do, Re, Fa, Sol, Mi majör, La minör) ========
+  // chords: ödül çalımında eşlik akorları (ilk akor = tonik). Kalın Fa# (Fa#,) ve ince Fa (Fa') bu bölümde gelir.
+  add({ id: 'auld', title: 'Auld Lang Syne', tempo: 92, order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Sol, Do:1.5 Do:0.5 Do Mi Re:1.5 Do:0.5 Re Mi'),
+      B: line('Do:1.5 Do:0.5 Mi Sol La:3'),
+      C: line('La Sol:1.5 Mi:0.5 Mi Do Re:1.5 Do:0.5 Re Mi:0.5 Re:0.5'),
+      D: line('Do:1.5 La,:0.5 La, Sol, Do:3'),
+    } });
+  SONG.auld.phrases.CD = cat(SONG.auld.phrases.C, SONG.auld.phrases.D);
+  add({ id: 'lullaby', title: "Brahms' Lullaby", tempo: 100, order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Mi:0.5 Mi:0.5 Sol:2 Mi:0.5 Mi:0.5 Sol:2 Mi:0.5 Sol:0.5 Do\' Si:1.5 La:0.5 La Sol:2'),
+      B: line('Re:0.5 Mi:0.5 Fa:2 Re:0.5 Mi:0.5 Fa:2 Re:0.5 Fa:0.5 Si:0.5 La Sol Si Do\':2'),
+      C: line('Do:0.5 Do:0.5 Do\':2 La:0.5 Fa:0.5 Sol:2 Mi:0.5 Do:0.5 Fa Sol La Sol:2'),
+      D: line('Do:0.5 Do:0.5 Do\':2 La:0.5 Fa:0.5 Sol:2 Mi:0.5 Do:0.5 Fa Mi Re Do:2'),
+    } });
+  add({ id: 'grace', title: 'Amazing Grace', tempo: 84, order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Sol, Do:2 Mi:0.5 Do:0.5 Mi:2 Re Do:2 La, Sol,:2'),
+      B: line('Sol, Do:2 Mi:0.5 Do:0.5 Mi:2 Re Sol:3'),
+      C: line('Mi:1.5 Sol:0.5 Mi:0.5 Sol:0.5 Mi:2 Do Sol,:1.5 La,:0.5 Do:0.5 La,:0.5 Sol,:2'),
+      D: line('Sol, Do:2 Mi:0.5 Do:0.5 Mi:2 Re Do:3'),
+    } });
+  // Re majör: Fa# ve Do#
+  add({ id: 'yankee', title: 'Yankee Doodle', tempo: 120, chords: ['D', 'G', 'A'], order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Re Re Mi Fa# Re Fa# Mi La,'),
+      B: line('Re Re Mi Fa# Re:2 Do#:2'),
+      C: line('Re Re Mi Fa# Sol Fa# Mi Re'),
+      D: line('Do# La, Si, Do# Re:2 Re:2'),
+    } });
+  SONG.yankee.phrases.CD = cat(SONG.yankee.phrases.C, SONG.yankee.phrases.D);
+  SONG.yankee.phrases.AB = cat(SONG.yankee.phrases.A, SONG.yankee.phrases.B);
+  // Fa majör: Sib
+  add({ id: 'clem', title: 'Clementine', tempo: 104, chords: ['F', 'Bb', 'C'], order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Fa:0.5 Fa:0.5 Fa Do La:0.5 La:0.5 La Fa'),
+      B: line("Fa:0.5 La:0.5 Do':1.5 Do':0.5 Sib La Sol:3"),
+      C: line('Sol:0.5 La:0.5 Sib Sib La:0.5 Sol:0.5 La Fa'),
+      D: line('Fa:0.5 La:0.5 Sol:1.5 Do:0.5 Mi Sol Fa:3'),
+    } });
+  SONG.clem.phrases.CD = cat(SONG.clem.phrases.C, SONG.clem.phrases.D);
+  // Sol majör (bir oktav aşağıda): Fa# ve kalın Fa#
+  add({ id: 'minuet', title: 'Minuet in G', tempo: 108, chords: ['G', 'C', 'D'], order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Re Sol,:0.5 La,:0.5 Si,:0.5 Do:0.5 Re Sol, Sol,'),
+      B: line('Mi Do:0.5 Re:0.5 Mi:0.5 Fa#:0.5 Sol Sol, Sol,'),
+      C: line('Do Re:0.5 Do:0.5 Si,:0.5 La,:0.5 Si, Do:0.5 Si,:0.5 La,:0.5 Sol,:0.5'),
+      D: line('Fa#, Sol,:0.5 La,:0.5 Si,:0.5 Sol,:0.5 La,:3'),
+    } });
+  SONG.minuet.phrases.AB = cat(SONG.minuet.phrases.A, SONG.minuet.phrases.B);
+  SONG.minuet.phrases.CD = cat(SONG.minuet.phrases.C, SONG.minuet.phrases.D);
+  // Sol majör: akor notalarından oluşan cümleler, her aralıkta kanon uyumlu
+  add({ id: 'nacht', title: 'Eine kleine Nachtmusik', tempo: 112, chords: ['G', 'C', 'D'], order: ['A', 'B'],
+    phrases: {
+      A: line("Sol:1.5 Re:0.5 Sol:1.5 Re:0.5 Sol:0.5 Re:0.5 Sol:0.5 Si:0.5 Re':2"),
+      B: line("Do':1.5 La:0.5 Do':1.5 La:0.5 Do':0.5 La:0.5 Fa#:0.5 La:0.5 Re:2"),
+    } });
+  SONG.nacht.phrases.AB = cat(SONG.nacht.phrases.A, SONG.nacht.phrases.B);
+  // Mi majör: Sol#, Fa#, Re#
+  add({ id: 'spring', title: 'Spring', tempo: 100, chords: ['E', 'A', 'B'], order: ['A', 'B', 'C'],
+    phrases: {
+      A: line('Mi Sol# Sol# Sol# Fa#:0.5 Mi:0.5 Si:1.5 Si:0.25 La:0.25'),
+      B: line('Sol# Sol# Sol# Fa#:0.5 Mi:0.5 Si:1.5 Si:0.25 La:0.25'),
+      C: line('Sol# La Si La Sol# Fa#:2'),
+    } });
+  // La minör: Sol ve Sol# birlikte, ince Fa
+  add({ id: 'green', title: 'Greensleeves', tempo: 112, chords: ['Am', 'G', 'F', 'E', 'C'], order: ['A', 'B', 'A', 'C'],
+    phrases: {
+      A: line("La Do':2 Re' Mi':1.5 Fa':0.5 Mi' Re':2 Si"),
+      B: line("Sol:1.5 La:0.5 Si Do':2 La La:1.5 Sol#:0.5 La Si:2 Sol# Mi:2"),
+      C: line("Sol:1.5 La:0.5 Si Do':1.5 Si:0.5 La Sol# Fa# Sol# La:3"),
+    } });
+  // Kromatik ve senkoplu (ragtime), on altılıklar
+  add({ id: 'ent', title: 'The Entertainer', tempo: 76, order: ['A', 'B'],
+    phrases: {
+      A: line("Re:0.25 Re#:0.25 Mi:0.25 Do':0.5 Mi:0.25 Do':0.5 Mi:0.25 Do':1.25"),
+      B: line("Do':0.25 Re':0.25 Re#':0.25 Mi':0.25 Do':0.25 Re':0.25 Mi':0.5 Si:0.25 Re':0.5 Do':1"),
+    } });
+  SONG.ent.phrases.AB = cat(SONG.ent.phrases.A, SONG.ent.phrases.B);
+
   // Bölüm kurucu: notalar/vuruşlar şarkı cümlesinden.
   // k = bir vuruş kaç kare: cümlede yarım vuruş varsa en az 2. İleri bölümlerde k = 2 ile notalar
   // arasında boş kareler açılır, yol ızgaraya yayılır (top da o oranda hızlı gider: tempo × k).
@@ -463,6 +545,109 @@
         harm: { line: line('La, Mi La, Mi Si, Re# Sib, Re'), delay: 0 },
         intro: ['Grand finale!', 'The gold ball plays the bass:', 'A, E A, E  B, D♯ B♭, D', 'Every mirror is shared.'],
         gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1804, tries: 250000 } }),
+
+    // ======== TONLAR: 10 şarkı, farklı tonlar ========
+    // ---- 19. Auld Lang Syne (Do majör) ----
+    L({ id: 'als-1', song: 'auld', phrase: 'A', title: 'Old Friends', isNew: true,
+        intro: ['A new chapter: songs in many keys.', 'G, C. C C E  D. C D E', 'Dotted notes: long-short.'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 7], seed: 1901, tries: 100000 } }),
+    L({ id: 'als-2', song: 'auld', phrase: 'CD', title: 'Days Gone By', intro: ['Fifteen notes in one breath.', 'The path crosses itself.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 1902, tries: 150000, pool: 20 } }),
+    L({ id: 'als-3', song: 'auld', phrase: 'B', title: 'Hand in Hand', harm: { line: line('Mi:2 Sol Do\' Do\':3'), delay: 0 },
+        intro: ['Duet: gold sings above.', 'C C E G A  with  E G C\' C\''],
+        gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 6, walls: 2, spread: 0.7, lead: [1, 4], seed: 1903, tries: 120000 } }),
+
+    // ---- 20. Brahms' Lullaby (Do majör, 3/4) ----
+    L({ id: 'bl-1', song: 'lullaby', phrase: 'A', title: 'Good Night', intro: ['3/4 time: a gentle waltz.', "E E G-  E E G-  E G C' B A A G-"],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 7], seed: 2001, tries: 100000 } }),
+    L({ id: 'bl-2', song: 'lullaby', phrase: 'C', title: 'Lay Thee Down', intro: ["C C C'-  A F G-  E C F G A G-", 'Big leaps: an octave up.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2002, tries: 150000, pool: 20 } }),
+    L({ id: 'bl-3', song: 'lullaby', phrase: 'D', title: 'Sweet Dreams',
+        harm: { line: line('La,:0.5 La,:0.5 La:2 Fa:0.5 Re:0.5 Mi:2 Do:0.5 La,:0.5 Re Do Si, Do:2'), delay: 0 },
+        intro: ['Duet: gold sings a third below.', 'The tune settles home on C.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 2003, tries: 200000 } }),
+
+    // ---- 21. Amazing Grace (Do majör, 3/4) ----
+    L({ id: 'ag-1', song: 'grace', phrase: 'A', title: 'Amazing Grace', intro: ['G, C- E C E- D C- A, G,-', 'Down to the low notes.'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 7], seed: 2101, tries: 100000 } }),
+    L({ id: 'ag-2', song: 'grace', phrase: 'C', title: 'Once Was Lost', intro: ['Eleven notes, fog-free,', 'but the path crosses itself.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2102, tries: 150000, pool: 20 } }),
+    L({ id: 'ag-3', song: 'grace', phrase: 'B', title: 'Now I See',
+        harm: { line: line('Si, Mi:2 Sol:0.5 Mi:0.5 Sol:2 Fa Si:3'), delay: 0 },
+        intro: ['Duet: gold sings a third above.', 'G, C E C E D G', 'with B, E G E G F B.'],
+        gen: { cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [3, 6], par: 5, decoys: 7, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 2103, tries: 150000 } }),
+
+    // ---- 22. Yankee Doodle (Re majör) ----
+    L({ id: 'yd-1', song: 'yankee', phrase: 'A', k: 2, title: 'New Key: D', isNew: true,
+        intro: ['New key: D major!', 'Its F and C are sharp: F♯ and C♯.', 'D D E F♯ D F♯ E A,'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 7], seed: 2201, tries: 100000 } }),
+    L({ id: 'yd-2', song: 'yankee', phrase: 'CD', k: 2, title: 'Macaroni', intro: ['D D E F♯ G F♯ E D', 'C♯ A, B, C♯ D- D-'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2202, tries: 150000, pool: 20 } }),
+    L({ id: 'yd-3', song: 'yankee', phrase: 'AB', title: 'Fife and Drum',
+        harm: { line: line('Fa# Fa# Sol La Fa# La Sol Mi Fa# Fa# Sol La Fa#:2 Mi:2'), delay: 0 },
+        intro: ['Duet: the fife plays a third above.', 'Fourteen notes each.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 2203, tries: 200000 } }),
+
+    // ---- 23. Clementine (Fa majör, 3/4) ----
+    L({ id: 'cl-1', song: 'clem', phrase: 'B', title: 'New Key: F', isNew: true,
+        intro: ['New key: F major!', 'Its B is flat: B♭.', "F A C'- C' B♭ A G--"],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 7], seed: 2301, tries: 100000 } }),
+    L({ id: 'cl-2', song: 'clem', phrase: 'CD', title: 'Forty-Niner', intro: ['G A B♭ B♭ A G A F', 'F A G- C E G F--'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2302, tries: 150000, pool: 20 } }),
+    L({ id: 'cl-3', song: 'clem', phrase: 'A', title: 'Oh My Darling',
+        harm: { line: line("La:0.5 La:0.5 La Mi Do':0.5 Do':0.5 Do' La"), delay: 0 },
+        intro: ['Duet: gold a third above.', "F F F C A A A F", "with A A A E C' C' C' A."],
+        gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 6, walls: 2, spread: 0.7, lead: [1, 4], seed: 2303, tries: 150000 } }),
+
+    // ---- 24. Minuet in G (Sol majör, kalın oktav) ----
+    L({ id: 'mg-1', song: 'minuet', phrase: 'A', title: 'New Key: G', isNew: true,
+        intro: ['New key: G major! Its F is sharp.', 'D G, A, B, C D G, G,', 'Eighth notes climb up the scale.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2401, tries: 150000 } }),
+    L({ id: 'mg-2', song: 'minuet', phrase: 'CD', title: 'Courtly Steps', isNew: true,
+        intro: ['New note: low F♯ (F♯,).', 'Sixteen notes, the path crosses itself.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2402, tries: 150000, pool: 20 } }),
+    L({ id: 'mg-3', song: 'minuet', phrase: 'AB', title: 'The Dance', harm: { line: line("Sol:2 La Si:3 Do':3 Si:3"), delay: 0 },
+        intro: ['Duet: gold plays the slow line', 'above: G- A B--  C\'--  B--'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 2403, tries: 200000 } }),
+
+    // ---- 25. Eine kleine Nachtmusik (Sol majör, kanon) ----
+    L({ id: 'nk-1', song: 'nacht', phrase: 'A', title: 'Little Night Music', intro: ["G- D G- D G D G B D'-", 'Only chord notes: G, B, D.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2501, tries: 150000 } }),
+    L({ id: 'nk-2', song: 'nacht', phrase: 'A', title: 'Echo', harm: { line: SONG.nacht.phrases.A, delay: 2 },
+        intro: ['Canon: gold follows 2 beats behind.', 'Chord notes always fit together.'],
+        gen: { cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [3, 6], par: 5, decoys: 7, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 2502, tries: 150000 } }),
+    L({ id: 'nk-3', song: 'nacht', phrase: 'AB', title: 'Serenade', isNew: true, harm: { line: SONG.nacht.phrases.AB, delay: 1 },
+        intro: ['A tight canon: just 1 beat behind.', 'Eighteen notes each!'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 2503, tries: 250000 } }),
+
+    // ---- 26. Spring (Mi majör) ----
+    L({ id: 'sp-1', song: 'spring', phrase: 'A', title: 'New Key: E', isNew: true,
+        intro: ['New key: E major! Four sharps:', 'F♯ C♯ G♯ D♯.', 'E G♯ G♯ G♯ F♯ E B- B A'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2601, tries: 150000 } }),
+    L({ id: 'sp-2', song: 'spring', phrase: 'B', title: 'Birdsong', intro: ['G♯ G♯ G♯ F♯ E B- B A', 'Sixteenths at the end: fly!'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2602, tries: 150000 } }),
+    L({ id: 'sp-3', song: 'spring', phrase: 'C', title: 'Spring Breeze', harm: { line: line('Mi Fa# Sol# Fa# Mi Re#:2'), delay: 0 },
+        intro: ['Duet: gold a third below.', 'G♯ A B A G♯ F♯', 'with E F♯ G♯ F♯ E D♯.'],
+        gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 6, walls: 2, spread: 0.7, lead: [1, 4], seed: 2603, tries: 150000 } }),
+
+    // ---- 27. Greensleeves (La minör) ----
+    L({ id: 'gs-1', song: 'green', phrase: 'A', title: 'Greensleeves', isNew: true,
+        intro: ['A minor, and a new note:', "high F (F'). A C'- D' E' F' E' D'- B"],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 7], seed: 2701, tries: 100000 } }),
+    L({ id: 'gs-2', song: 'green', phrase: 'B', title: 'Lady Green', intro: ['G natural going up,', 'G♯ coming home. Eleven notes.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2702, tries: 150000, pool: 20 } }),
+    L({ id: 'gs-3', song: 'green', phrase: 'A', title: 'Lute Duet', harm: { line: line("Mi La:2 Si Do':1.5 Re':0.5 Do' Si:2 Sol#"), delay: 0 },
+        intro: ['Duet: gold plays the lute', 'part, below the tune.'],
+        gen: { cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [3, 6], par: 5, decoys: 7, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 2703, tries: 150000 } }),
+
+    // ---- 28. The Entertainer (kromatik, senkop) ----
+    L({ id: 'en-1', song: 'ent', phrase: 'A', title: 'Ragtime', isNew: true,
+        intro: ['Ragtime! Chromatic notes:', 'D D♯ E  C\' E C\' E C\'', 'Off-beat notes: syncopation.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2801, tries: 150000 } }),
+    L({ id: 'en-2', song: 'ent', phrase: 'B', title: 'Piano Roll', intro: ["C' D' D♯' E' C' D' E' B D' C'", 'Ten fast notes, high up.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2802, tries: 150000 } }),
+    L({ id: 'en-3', song: 'ent', phrase: 'AB', title: 'The Entertainer', intro: ['The whole theme!', 'Eighteen notes, no spares.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2803, tries: 200000, pool: 15 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];
