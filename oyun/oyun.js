@@ -1089,41 +1089,88 @@ function drawWin(now) {
   });
 }
 
-// ================= ÖDÜL: şarkının tamamı, akor eşliğiyle =================
-// Eşlik otomatik: her iki vuruşun başında çalan notayı içeren akor (Do, Fa, Sol majör) seçilir.
-const CHORDS = {
-  C: { notes: ['Do', 'Mi', 'Sol'], f: [130.81, 164.81, 196.0] },
-  F: { notes: ['Fa', 'La', 'Do'], f: [174.61, 220.0, 261.63] },
-  G: { notes: ['Sol', 'Si', 'Re'], f: [146.83, 196.0, 246.94] },
-  Am: { notes: ['La', 'Do', 'Mi'], f: [110.0, 130.81, 164.81] },
-  Dm: { notes: ['Re', 'Fa', 'La'], f: [146.83, 174.61, 220.0] },
-  E: { notes: ['Mi', 'Sol#', 'Si'], f: [164.81, 207.65, 246.94] },
-};
+// ================= ÖDÜL: şarkının tamamı, ritme oturan eşlikle =================
+// Eşlik şarkının ölçüsüne göre çalar (bolumler.js METER): güçlü vuruşta bas, zayıf vuruşlarda hafif akor vuruşu,
+// altta yumuşak tutulan akor. Akor her yarım ölçüde (4/4, 6/8) ya da ölçüde (3/4) o aralıkta çalan notalara göre seçilir.
+const PC = n => { const p = parseNote(n); return (STEP[p.base] + (p.acc === '#' ? 1 : p.acc === 'b' ? -1 : 0) + 12) % 12; };
+function chordOf(name) {                                  // 'C', 'Am', 'Bb', 'F#m' → kök ve üç nota (perde sınıfı)
+  const m = /^([A-G])(#|b)?(m)?$/.exec(name);
+  const r = ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  return { name, root: r, pcs: [r, (r + (m[3] ? 3 : 4)) % 12, (r + 7) % 12] };
+}
+const pcFreq = (pc, lo) => { let f = 261.63 * Math.pow(2, pc / 12); while (f >= lo * 2) f /= 2; while (f < lo) f *= 2; return f; };
+function swell(f, vol, when, dur) {                       // yumuşak girip tutulan, yavaş sönen ses (eşlik altlığı)
+  const a = ac(), t = a.currentTime + Math.max(0, when), at = Math.min(0.25, dur * 0.4);
+  const g = a.createGain(), o = a.createOscillator(); g.connect(master); o.type = 'sine'; o.frequency.value = f; o.connect(g);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + at); g.gain.setValueAtTime(vol, t + Math.max(at, dur));
+  g.gain.linearRampToValueAtTime(0, t + dur + 0.35);
+  o.start(t); o.stop(t + dur + 0.4); voices.push(g);
+}
+const STABS = { 4: [1, 3], 3: [1, 2], 6: [1, 2, 4, 5], 2: [1], 1.5: [0.5, 1] };   // ölçü içinde akor vuruşları
+function accompany(s, notes, phr, total, t0, spb) {
+  const m = s.meter || 4, hu = m === 4 ? 2 : m === 6 ? 3 : m, E = 1e-6;
+  let downs = [];                                          // güçlü vuruşlar (vuruş cinsinden)
+  if (s.rebar) phr.forEach(p => { const pk = s.pick && p.key in s.pick ? s.pick[p.key] : (s.pickup || 0); for (let d = p.b0 + pk; d < p.b1 - E; d += m) downs.push(d); });
+  else for (let d = s.pickup || 0; d < total - E; d += m) downs.push(d);
+  downs = [...new Set(downs.map(d => +d.toFixed(4)))].sort((a, b) => a - b);
+  const keys = (s.chords || ['C', 'G', 'F']).map(chordOf), home = keys[0], last = notes.filter(n => !n.h).pop();
+  const win = []; let prev = home;
+  downs.forEach((a, i) => {
+    const e = i + 1 < downs.length ? downs[i + 1] : total;
+    for (let wa = a; wa < e - E; wa += hu) {
+      const wb = Math.min(e, wa + hu);
+      let best = null, bs = -1e9;
+      keys.forEach(c => {
+        let sc = c === prev ? 0.2 : 0;
+        notes.forEach(n => {
+          const ov = Math.min(n.b + n.d, wb) - Math.max(n.b, wa); if (ov <= E) return;
+          const w = ov * (Math.abs(n.b - wa) < E ? 1.5 : 1) * (n.h ? 0.6 : 1);
+          sc += c.pcs.includes(n.pc) ? w : -0.3 * w;
+        });
+        if (sc > bs + E) { bs = sc; best = c; }
+      });
+      if (wb >= total - E && home.pcs.includes(last.pc)) best = home;       // bitiş: tonikte otur
+      win.push({ wa, wb, ch: best, bar: a, end: e, first: wa === a, chg: best !== prev });
+      prev = best;
+    }
+  });
+  const T = b => t0 + b * spb, lastBar = downs[downs.length - 1];
+  win.forEach((w, i) => {
+    const len = (w.wb - w.wa) * spb, fin = w.bar === lastBar;
+    const bf = pcFreq(w.first || w.chg ? w.ch.root : (w.ch.root + 7) % 12, 65.4);
+    const bl = fin ? Math.max(1.6, len) : Math.min(1.4, len * 0.95);
+    tone('triangle', bf, fin ? 0.13 : 0.11, 0.012, bl, T(w.wa)); tone('sine', bf * 2, 0.035, 0.01, bl * 0.6, T(w.wa));
+    if (!fin) (STABS[m] || []).forEach(o => {
+      for (let k = 0; w.bar + o + k * m < w.end - E; k++) {
+        const b = w.bar + o + k * m;
+        if (b >= w.wa - E && b < w.wb - E) w.ch.pcs.forEach(pc => tone('triangle', pcFreq(pc, 174.6), 0.026, 0.006, Math.min(0.3, 0.7 * spb), T(b)));
+      }
+    });
+    if (i > 0 && win[i - 1].ch === w.ch && !fin) return;   // altlık: aynı akor sürüyorsa önceki tutulur
+    let j = i; while (j + 1 < win.length && win[j + 1].ch === w.ch && win[j + 1].bar !== lastBar) j++;
+    const dur = fin ? Math.max(1.8, len) : (win[j].wb - w.wa) * spb;
+    w.ch.pcs.forEach(pc => swell(pcFreq(pc, 130.8), fin ? 0.028 : 0.016, T(w.wa), dur));
+  });
+  return { downs, win };
+}
 let reward = null;
 function startReward(songId, fresh) {
   scene = 'reward'; silence(); ac(); parts = [];
-  const s = SONG[songId], spb = 60 / s.tempo, ev = [];
-  let t = 0.7, beat = 0;
+  const s = SONG[songId], spb = 60 / s.tempo, t0 = 0.7, ev = [], notes = [], phr = [];
+  let beat = 0;
   s.order.forEach((p, pi) => {
-    const t0 = t;
-    s.phrases[p].forEach(([n, d]) => { ev.push({ t, n, pi, beat }); playNote(FREQ[n], 0.4, t, d * spb); t += d * spb; beat += d; });
+    const b0 = beat;
+    s.phrases[p].forEach(([n, d]) => { ev.push({ t: t0 + beat * spb, n, pi, beat }); notes.push({ b: beat, d, pc: PC(n) }); playNote(FREQ[n], 0.4, t0 + beat * spb, d * spb); beat += d; });
     const h = s.harm && s.harm[p];
     if (h) {                                            // 2. ses (armoni ya da kanon)
-      let t2 = t0 + h.delay * spb;
-      h.line.forEach(([n, d]) => { playNote(FREQ[n], 0.28, t2, d * spb); t2 += d * spb; });
-      if (t2 > t) { beat += (t2 - t) / spb; t = t2; }
+      let b2 = b0 + h.delay;
+      h.line.forEach(([n, d]) => { notes.push({ b: b2, d, pc: PC(n), h: true }); playNote(FREQ[n], 0.28, t0 + b2 * spb, d * spb); b2 += d; });
+      beat = Math.max(beat, b2);
     }
+    phr.push({ key: p, b0, b1: beat });
   });
-  const keys = s.chords || ['C', 'G', 'F'], home = keys[0];       // minör şarkılar: Am, E, Dm
-  let prev = home;
-  for (let b = 0; !s.harm && b < beat; b += 2) {
-    const e = ev.filter(x => x.beat <= b + 1e-9).pop(), n = e.n.replace(/[',]/g, '');   // oktav farkı akoru değiştirmez
-    let ch = CHORDS[prev].notes.includes(n) ? prev : keys.find(c => CHORDS[c].notes.includes(n)) || prev;
-    if (b + 2 >= beat) ch = home;
-    playPad(CHORDS[ch].f, 0.7 + b * spb, 2 * spb + 0.25, 0.045);
-    prev = ch;
-  }
-  reward = { start: performance.now(), ev, end: t + 1, song: s, fresh };
+  const acc = accompany(s, notes, phr, beat, t0, spb);
+  reward = { start: performance.now(), ev, end: t0 + beat * spb + 1, song: s, fresh, acc };
 }
 function drawReward(now) {
   drawSky(now);

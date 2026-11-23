@@ -81,6 +81,34 @@ async function shot(name) {
   }
   report.enstruman = ins;
 
+  // ---- ödül çalımı: her şarkı eşlikle çevrimdışı işlenir (hata, tepe, akor sırası) ----
+  const odul = await ev(`(async () => {
+    const res = [], keep = [AC, master];
+    for (const s of SONGS) {
+      try {
+        const len = 1.5 + s.order.reduce((a, p) => a + s.phrases[p].reduce((x, n) => x + n[1], 0) + (s.harm && s.harm[p] ? 16 : 0), 0) * 60 / s.tempo + 3;
+        AC = new OfflineAudioContext(1, Math.ceil(44100 * len), 44100); AC.resume = () => Promise.resolve();
+        master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+        startReward(s.id, false);
+        const acc = reward.acc, d = (await AC.startRendering()).getChannelData(0);
+        let pk = 0, nan = 0, sq = 0; for (const v of d) { if (!isFinite(v)) nan++; pk = Math.max(pk, Math.abs(v)); sq += v * v; }
+        // yalnız eşlik (melodi susturulur): eşliğin toplam içindeki payı
+        const pn = playNote; playNote = () => {};
+        AC = new OfflineAudioContext(1, Math.ceil(44100 * len), 44100); AC.resume = () => Promise.resolve();
+        master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+        startReward(s.id, false); playNote = pn;
+        let sa = 0; for (const v of (await AC.startRendering()).getChannelData(0)) sa += v * v;
+        res.push({ id: s.id, peak: +pk.toFixed(3), nan, meter: s.meter || 4, accRms: +Math.sqrt(sa / sq).toFixed(2),
+          chords: acc.win.map(w => (w.first ? '|' : '') + w.ch.name).join(' ') });
+      } catch (e) { res.push({ id: s.id, err: String(e && e.stack || e) }); }
+    }
+    [AC, master] = keep; silence(); scene = 'title';
+    return res;
+  })()`);
+  console.log('Ödül çalımı (tepe, ölçü, akorlar):');
+  for (const r of odul) console.log(`  ${r.id.padEnd(8)} ${r.err ? 'HATA ' + r.err : r.peak + (r.nan || r.peak > 1 ? ' <-- SORUN' : '') + '  eşlik ' + r.accRms + '  ' + r.meter + '  ' + r.chords}`);
+  report.odul = odul;
+
   // ---- çözümler: oyunun kendi denetimiyle 3★ ----
   const solFile = arg('--cozumler');
   if (solFile) {

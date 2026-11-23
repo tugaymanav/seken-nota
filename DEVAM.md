@@ -44,6 +44,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - `oyun.js` `SYNTH`: Music Box, Piano, Guitar ve Harp (Karplus-Strong tel), Violin, Flute, Trumpet, Organ, Marimba, 8-bit. Hepsi Web Audio sentezi, ses dosyası yok. Seçim başlık ekranında (‹ ad ›) ve harita üst çubuğundaki simgede; `save.instrument`'a kaydedilir.
 - `playNote(f, vol, when, dur)`: dur ile keman/flüt/trompet/org notayı süresi kadar tutar. `LOUD` = enstrüman başına ses dengesi (testteki RMS ölçümüne göre).
 - Yankı: `ac()` içindeki tek gecikme hattı (master'a bağlı, tüm enstrümanları etkiler). 23 Kasım 2026'dan beri 0.11 sn, geri besleme 0.12, ıslak 0.07 (eskisi 0.23 / 0.32 / 0.22, fazla yankılıydı).
+- Ödül eşliği (şarkının tamamı / Hear the song): `accompany()` şarkının ölçüsüne göre çalar: güçlü vuruşta bas (aynı akorda ikinci yarıda beşli), zayıf vuruşlarda hafif akor vuruşu (4/4: 2 ve 4, 3/4: 2 ve 3, 6/8: 2-3-5-6), altta yumuşak tutulan akor; son ölçüde tutulan tonik. Akor her yarım ölçüde (4/4, 6/8) ya da ölçüde (3/4) o aralıktaki notalara göre `chords` listesinden seçilir (`chordOf` adı çözer: C, Am, Bb, F#m…). Ölçü bilgisi `bolumler.js` `METER` tablosunda: `meter`, `pickup` (ön vuruş), `rebar` (ölçü her cümlede yeniden kurulur; verideki esler kısaltılmış şarkılar için), `pick` (cümleye özel ön vuruş).
 
 ## Tarayıcı testi
 - `node oyun/check.cjs --json > cozumler.json` sonra `node oyun/tarayici-test.cjs <çıktı> --cozumler cozumler.json [--oyna id,id] [--resim]`.
@@ -74,7 +75,10 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün (5. tur): kullanıcı enstrümanları dinledi, tınılar iyi ama yankı fazlaydı. Yankı belirgin azaltıldı (Enstrümanlar bölümüne bak). check ve tarayıcı testi temiz. Test çıktısı (`oyun/test-cikti/`) yanlışlıkla commit'lenmişti, depodan çıkarıldı ve .gitignore'a eklendi.
 
+  - Aynı gün (6. tur): ödül çalımında ritimden bağımsız "davul" duyuluyordu: eski akor altlığındaki kalın sinüs bas her 2 vuruşta, ölçüye bakmadan vuruyordu (3/4 ve ön vuruşlu şarkılarda kayık). Yerine ölçüye oturan eşlik yazıldı (Enstrümanlar bölümüne bak). Aynı turda bulunan hata: akor tablosunda D, A, Bb, B yoktu; Yankee Doodle, Clementine, Minuet ve Spring ödül çalımında hata veriyordu (artık akorlar addan üretiliyor). Tarayıcı testine ödül çalımı bölümü eklendi: 28 şarkı hatasız, tepe 0.47–0.68, eşlik toplamın RMS olarak 0.20–0.33'ü, akor sırası yazdırılır.
+
 ## Sıradaki adım
+- Ödül eşliğini dinle (Hear the song): ritme oturuyor mu, yüksekliği iyi mi? 3/4 şarkılar (Lullaby, Amazing Grace, Clementine, Greensleeves) ve ön vuruşlular (Auld Lang Syne, Saints, Spring) özellikle. Akor seçimi kulağa yanlış gelen yer olursa `METER`/`chords` ayarlanır.
 - Yeni yankı ayarını dinle: hâlâ fazlaysa ıslak sinyal 0.04'e inebilir, tamamen kuru isteniyorsa yankı hattı kaldırılabilir.
 - Tarayıcıda dene: süre simgeleri yerinde mi, kalın notalar okunuyor mu, ⚡⚡ on altılık hızı oynanabilir mi?
 - Yeni düet/kanon bölümlerini tarayıcıda oyna: kanonlar kulağa iyi geliyor mu (özellikle Three Blind Mice round'u ve 2 vuruşluk Morning Mood)? 13 notalı mice-C fazla uzun mu?

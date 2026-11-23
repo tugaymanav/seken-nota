@@ -301,6 +301,19 @@
     } });
   SONG.ent.phrases.AB = cat(SONG.ent.phrases.A, SONG.ent.phrases.B);
 
+  // Ödül eşliğinin ölçüsü (bölümleri etkilemez). Verilmeyen şarkılar 4/4, ön vuruşsuz.
+  //   meter: ölçüdeki vuruş (cümle birimiyle; Row 6/8 sekizlik, Für Elise 3/8 = 1.5 dörtlük)
+  //   pickup: ilk güçlü vuruştan önceki ön vuruş · pick: cümleye özel ön vuruş
+  //   rebar: ölçü her cümlenin başından yeniden kurulur (verideki esler kısaltıldığı için ızgara kayıyor)
+  const METER = {
+    row: { meter: 6 }, morning: { meter: 6, rebar: true }, ab: { rebar: true }, mice: { rebar: true },
+    saints: { pickup: 3, rebar: true, pick: { C: 2, D: 2 } }, sus: { pickup: 2 }, auld: { pickup: 1 },
+    elise: { meter: 1.5, pickup: 0.5 }, lullaby: { meter: 3, pickup: 1, rebar: true }, grace: { meter: 3, pickup: 1 },
+    clem: { meter: 3, pickup: 1, rebar: true }, minuet: { meter: 3 }, spring: { pickup: 1, rebar: true, pick: { B: 0, C: 0 } },
+    green: { meter: 3, pickup: 1 }, ent: { meter: 2, pickup: 0.75 },
+  };
+  for (const [id, m] of Object.entries(METER)) Object.assign(SONG[id], m);
+
   // Bölüm kurucu: notalar/vuruşlar şarkı cümlesinden.
   // k = bir vuruş kaç kare: cümlede yarım vuruş varsa en az 2. İleri bölümlerde k = 2 ile notalar
   // arasında boş kareler açılır, yol ızgaraya yayılır (top da o oranda hızlı gider: tempo × k).
