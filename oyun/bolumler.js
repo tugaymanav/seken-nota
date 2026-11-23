@@ -125,6 +125,56 @@
     } });
   SONG.row.phrases.AB = cat(SONG.row.phrases.A, SONG.row.phrases.B);
 
+  // ======== DÜET VE KANON ŞARKILARI (Sür Sür Kayığı'ndan sonra) ========
+  // Hepsi tek oktava (Do–Do') sığar, diyez/bemol yok. harm = şarkının 2. sesi (ödül çalımında da çalar).
+  // When the Saints: çağrı-cevap (A'da altın top 4 vuruş geriden yankılar), diğer cümlelerde üstten üçlü armoni.
+  add({ id: 'saints', title: 'When the Saints', tempo: 116, order: ['A', 'A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Do Mi Fa Sol:4'),
+      B: line('Do Mi Fa Sol:2 Mi:2 Do:2 Mi:2 Re:4'),
+      C: line('Mi Mi Re Do:2 Do Mi Sol:2 Sol Fa:4'),
+      D: line('Mi Fa Sol:2 Mi:2 Do:2 Re:2 Do:4'),
+    },
+    harm: {
+      A: { line: line('Do Mi Fa Sol:4'), delay: 4 },
+      B: { line: line('Mi Sol La Si:2 Sol:2 Mi:2 Sol:2 Fa:4'), delay: 0 },
+      C: { line: line('Sol Sol Fa Mi:2 Mi Sol Si:2 Si La:4'), delay: 0 },
+      D: { line: line('Sol La Si:2 Sol:2 Mi:2 Fa:2 Mi:4'), delay: 0 },
+    } });
+  // Oh! Susanna (Stephen Foster, 1848): noktalı ritim sadeleştirildi; altın top üstten üçlü çalar.
+  add({ id: 'sus', title: 'Oh! Susanna', tempo: 126, order: ['A', 'B', 'A', 'C', 'D', 'A', 'C'],
+    phrases: {
+      A: line('Do Re Mi Sol Sol La Sol Mi'),
+      B: line('Do Re Mi Mi Re Do Re:2'),
+      C: line('Do Re Mi Mi Re Re Do:2'),
+      D: line('Fa Fa La La:2 La Sol Sol Mi Do Re:2'),
+    },
+    harm: {
+      A: { line: line("Mi Fa Sol Si Si Do' Si Sol"), delay: 0 },
+      B: { line: line('Mi Fa Sol Sol Fa Mi Fa:2'), delay: 0 },
+      C: { line: line('Mi Fa Sol Sol Fa Fa Mi:2'), delay: 0 },
+      D: { line: line("La La Do' Do':2 Do' Si Si Sol Mi Fa:2"), delay: 0 },
+    } });
+  // Three Blind Mice: bir "round"; kanon bölümlerinde altın top bir cümle geriden girer.
+  add({ id: 'mice', title: 'Three Blind Mice', tempo: 112, order: ['A', 'A', 'B', 'B', 'C', 'C', 'A'],
+    phrases: {
+      A: line('Mi Re Do:2'),
+      B: line('Sol Fa Fa Mi:2'),
+      C: line("Sol Do' Do' Si La Si Do' Sol Sol"),
+    } });
+  SONG.mice.phrases.AB = cat(SONG.mice.phrases.A, SONG.mice.phrases.B);
+  SONG.mice.phrases.BC = cat(SONG.mice.phrases.B, SONG.mice.phrases.C);
+  SONG.mice.phrases.AAB = cat(SONG.mice.phrases.A, SONG.mice.phrases.A, SONG.mice.phrases.B);
+  // Morning Mood (Grieg, Peer Gynt): pentatonik, hangi aralıkla kanon yapılsa uyumlu.
+  add({ id: 'morning', title: 'Morning Mood', tempo: 96, order: ['A', 'A', 'B', 'C'],
+    phrases: {
+      A: line('Sol Mi Re Do Re Mi:2'),
+      B: line('Re Mi Sol Mi Sol La:2'),
+      C: line('Mi La Sol Mi Re Do:2'),
+    } });
+  SONG.morning.phrases.AB = cat(SONG.morning.phrases.A, SONG.morning.phrases.B);
+  SONG.morning.phrases.BC = cat(SONG.morning.phrases.B, SONG.morning.phrases.C);
+
   // Bölüm kurucu: notalar/vuruşlar şarkı cümlesinden.
   // k = bir vuruş kaç kare: cümlede yarım vuruş varsa en az 2. İleri bölümlerde k = 2 ile notalar
   // arasında boş kareler açılır, yol ızgaraya yayılır (top da o oranda hızlı gider: tempo × k).
@@ -138,7 +188,7 @@
     lv.tempo = s.tempo * k;
     lv.notes = ph.map(x => x[0]);
     lv.beats = ph.slice(0, -1).map(x => x[1] * k);
-    const h = o.harm || (s.harm && s.harm[o.phrase]);     // o.harm: yalnızca bu bölüme ait 2. ses
+    const h = o.solo ? null : o.harm || (s.harm && s.harm[o.phrase]);   // o.harm: yalnızca bu bölüme ait 2. ses; solo: tek top
     if (h) {                                              // iki top: parts[0] melodi, parts[1] 2. ses
       lv.parts = [
         { notes: lv.notes, beats: lv.beats, delay: 0 },
@@ -289,6 +339,56 @@
         harm: { line: cat(SONG.row.phrases.A, SONG.row.phrases.B), delay: 12 },
         intro: ['Finale: Row Your Boat as a canon!', 'The gold ball enters the same song', 'two bars later.', 'Shared mirrors, crowded grid.'],
         gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1205, tries: 200000 } }),
+
+    // ======== DÜET VE KANON ŞARKILARI ========
+    // ---- 13. When the Saints: çağrı-cevap, armoni ----
+    L({ id: 'saints-A', song: 'saints', phrase: 'A', title: 'Call and Answer', isNew: true,
+        intro: ['Two balls are back!', 'The gold ball answers the white one:', 'the same tune, 4 beats later.'],
+        gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 5, walls: 2, spread: 0.75, lead: [1, 4], seed: 1301, tries: 80000 } }),
+    L({ id: 'saints-B', song: 'saints', phrase: 'B', title: 'Marching In', intro: ['Harmony: gold plays a third above.', 'C E F G- E- C- E- D---'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [1, 4], rows: 9, cols: 9, turns: [4, 7], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.8, lead: [1, 4], seed: 1302, tries: 150000 } }),
+    L({ id: 'saints-C', song: 'saints', solo: true, k: 2, phrase: 'C', title: 'In That Number', intro: ['A solo, for a breather.', 'E E D C- C E G- G F---'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1303, tries: 150000, pool: 20 } }),
+    L({ id: 'saints-D', song: 'saints', phrase: 'D', title: 'Saints Go Marching', intro: ['Last line, in two voices.', 'Long notes: lots of empty squares.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [1, 4], rows: 9, cols: 9, turns: [4, 7], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.8, lead: [1, 4], seed: 1304, tries: 150000 } }),
+
+    // ---- 14. Oh! Susanna: üstten üçlü armoni, kalabalık ızgara ----
+    L({ id: 'sus-A', song: 'sus', solo: true, phrase: 'A', k: 2, title: 'Alabama', intro: ['C D E G G A G E', 'Learn the tune alone first.'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1401, tries: 80000 } }),
+    L({ id: 'sus-B', song: 'sus', phrase: 'B', title: 'Banjo', intro: ['Gold sings a third above.', 'C D E E D C D-', 'with E F G G F E F- above.'],
+        gen: { cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [3, 6], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 1412, tries: 200000 } }),
+    L({ id: 'sus-C', song: 'sus', phrase: 'A', title: 'Two Banjos', intro: ["G A G over B C' B:", 'gold reaches high C.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [1, 4], rows: 9, cols: 9, turns: [4, 7], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.8, lead: [1, 4], seed: 1403, tries: 150000 } }),
+    L({ id: 'sus-D', song: 'sus', phrase: 'D', title: "Don't You Cry", intro: ['The chorus, in two voices.', 'Ten notes each, shared mirrors.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1404, tries: 200000 } }),
+
+    // ---- 15. Three Blind Mice: kanon (round) ----
+    L({ id: 'mice-A', song: 'mice', k: 2, phrase: 'C', title: 'See How They Run', intro: ["G C' C' B A B C' G G", 'Solo, high and fast.'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1501, tries: 80000 } }),
+    L({ id: 'mice-B', song: 'mice', phrase: 'AB', title: 'The Round', isNew: true,
+        harm: { line: SONG.mice.phrases.AB, delay: 4 },
+        intro: ['A round: the gold ball sings', 'the same song one line behind.', 'White: E D C- G F F E-', 'Gold enters with E D C-'],
+        gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 5, walls: 2, spread: 0.75, lead: [1, 4], seed: 1502, tries: 120000 } }),
+    L({ id: 'mice-C', song: 'mice', phrase: 'BC', title: 'They All Ran', harm: { line: SONG.mice.phrases.BC, delay: 5 },
+        intro: ['Gold starts G F F E', 'while white climbs to high C.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1503, tries: 200000 } }),
+    L({ id: 'mice-D', song: 'mice', phrase: 'AAB', title: 'Farmer\'s Wife', harm: { line: SONG.mice.phrases.AAB, delay: 4 },
+        intro: ['A longer round.', 'Ten notes each, one line apart.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1504, tries: 200000 } }),
+
+    // ---- 16. Morning Mood: pentatonik kanon, final ----
+    L({ id: 'morn-A', song: 'morning', phrase: 'A', title: 'Sunrise', harm: { line: SONG.morning.phrases.A, delay: 2 },
+        intro: ['New song: Morning Mood.', 'A close canon: gold follows', 'only 2 beats behind.'],
+        gen: { cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 5], par: 4, decoys: 5, walls: 2, spread: 0.75, lead: [1, 4], seed: 1601, tries: 120000 } }),
+    L({ id: 'morn-B', song: 'morning', phrase: 'B', title: 'Dew', harm: { line: SONG.morning.phrases.B, delay: 3 },
+        intro: ['D E G E G A-', 'Gold follows 3 beats behind.'],
+        gen: { cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [3, 6], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 1612, tries: 200000 } }),
+    L({ id: 'morn-C', song: 'morning', phrase: 'AB', title: 'Birdsong', harm: { line: SONG.morning.phrases.AB, delay: 7 },
+        intro: ['Gold starts the tune', 'just as white moves to the next line.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1603, tries: 200000 } }),
+    L({ id: 'morn-K', song: 'morning', phrase: 'BC', title: 'Full Morning', isNew: true, harm: { line: SONG.morning.phrases.BC, delay: 4 },
+        intro: ['The final canon!', 'Twelve notes each, crowded grid,', 'every mirror shared.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], decoys: 9, seed: 1604, tries: 250000 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];

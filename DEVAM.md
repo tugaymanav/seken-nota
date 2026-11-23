@@ -18,7 +18,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
 - Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
 
-## İlerleme (12 şarkı, 47 bölüm)
+## İlerleme (16 şarkı, 63 bölüm)
 1–6. Parlak Yıldız, Ay Işığında, Mary'nin Kuzusu, Tembel Çocuk, Neşeye Övgü, Çan Sesleri: ana yol, mekanikler sırayla açılır (ayna, es, duvar, sekme, sabit ayna, hızlı top).
 7. Usta Turu: sis ve kesişen yollar.
 8. İki Ses: iki top, düet ve kanon.
@@ -27,6 +27,12 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
    - Londra Köprüsü (`lb-A..C`): sissiz kesişen yollar, noktalı ritim.
    - Ali Baba'nın Çiftliği (`ab-A, C, D, E`): tekrar eden notalar, sekme; sonuncusu sisli.
    - Sür Sür Kayığı (`row-A..D`, `row-K`): **yeni nota ince Do (`Do'`, harita harfi `D`)**, 6/8 (vuruş = sekizlik), sisli bölüm, final iki toplu kanon.
+
+13–16. **Düet ve kanon şarkıları (23 Kasım 2026'da eklendi):** 16 bölüm, 13'ü iki toplu.
+   - When the Saints (`saints-A..D`): A çağrı-cevap (altın top 4 vuruş geriden), B ve D üstten üçlü armoni, C solo (`solo: true`, şarkının armonisini kapatır).
+   - Oh! Susanna (`sus-A..D`): A solo, B, C ve D üstten üçlü armoni (altın top ince Do'ya çıkar).
+   - Three Blind Mice (`mice-A..D`): A solo, B, C ve D round (altın top bir cümle geriden girer).
+   - Morning Mood (`morn-A..C`, `morn-K`): pentatonik kanon, gecikme 2 → 3 → 7 → 4 vuruş.
 
 ## Oturum geçmişi
 - **22 Kasım 2026 (ev):** Fizik prototipi, ızgara sürümü, oyun dilimi (31 bölüm). Devam notu yazılmamıştı.
@@ -38,7 +44,10 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
   - Aynı gün: oyunun tamamı İngilizceye çevrildi (arayüz, şarkı/bölüm adları, tanıtım metinleri). Nota adları ekranda harf olarak görünür (C D E F G A B, ince Do = C'); kodda ve haritalarda kimlikler Do/Re/Mi olarak kaldı, çeviri `oyun.js`'teki `NN()` fonksiyonunda. Kayıt anahtarı değişmedi, ilerleme korunur. Şarkılar: Twinkle Twinkle, By the Moonlight, Mary Had a Little Lamb, Are You Sleeping?, Ode to Joy, Jingle Bells, Master Tour, Two Voices, Lightly Row, London Bridge, Old MacDonald, Row Your Boat.
   - Bölüm 39 (ab-A, The Farm) çözümü kullanıcıya verildi: aynalar (satır,sütun 1'den) (2,8) \, (4,8) /, (4,7) /, (8,7) \, (10,9) /.
 
+  - Aynı gün: 4 düet/kanon şarkısı eklendi (16 bölüm, toplam 63). `L()` artık `solo: true` alıyor. İlk üretimde saints-C, sus-B, mice-A ve morn-B üretilemedi. Solo olan ikisi `k: 2` ile, düet olan ikisi gevşek tarifle (minShare 1, turnsEach [1, 3], yeni seed) üretildi. En uzun üretimler: mice-D yaklaşık 6,5 dk, morn-C yaklaşık 6,5 dk. `check.cjs`: 63 bölümün hepsi 3★ ile çözülebiliyor.
+
 ## Sıradaki adım
+- Yeni düet/kanon bölümlerini tarayıcıda oyna: kanonlar kulağa iyi geliyor mu (özellikle Three Blind Mice round'u ve 2 vuruşluk Morning Mood)? 13 notalı mice-C fazla uzun mu?
 - İngilizce metinleri tarayıcıda kontrol et: uzun satırlar kartlara sığıyor mu?
 - Yeni 16 bölümü tarayıcıda oyna: zorluk sırası doğru mu, haritalar okunaklı mı (10×10'da kareler yaklaşık 38 px)? İnce Do'nun rengi (açık pembe) Si'den ayırt ediliyor mu?
 - Beğenilmeyen haritaları `seed` değiştirip yeniden üret.
