@@ -62,19 +62,22 @@ function tone(type, f, vol, attack, decay, when = 0) {
 // ---------- Enstrümanlar ----------
 // Hepsi Web Audio ile sentezlenir (ses dosyası yok, indirme boyutu değişmez).
 // Her biri (f, vol, t, dur): f frekans, t mutlak zaman (AC saati), dur notanın süresi (sn; sürekli sesler için).
+// Kilit: ilk ikisi bedava; diğerleri toplam yıldız `stars`'a ulaşınca açılır ya da `price` ile satın alınır
+// (prototip: satın alma gerçek ödeme yapmaz, yalnızca save.owned'a yazar). En çok 306 yıldız var.
 const INSTRUMENTS = [
-  { id: 'box', name: 'Music Box', icon: '🎶' },
-  { id: 'piano', name: 'Piano', icon: '🎹' },
-  { id: 'guitar', name: 'Guitar', icon: '🎸' },
-  { id: 'harp', name: 'Harp', icon: '✨' },
-  { id: 'violin', name: 'Violin', icon: '🎻' },
-  { id: 'flute', name: 'Flute', icon: '🌬️' },
-  { id: 'trumpet', name: 'Trumpet', icon: '🎺' },
-  { id: 'organ', name: 'Organ', icon: '⛪' },
-  { id: 'marimba', name: 'Marimba', icon: '🥢' },
-  { id: 'chip', name: '8-bit', icon: '👾' },
+  { id: 'box', name: 'Music Box', icon: '🎶', stars: 0 },
+  { id: 'piano', name: 'Piano', icon: '🎹', stars: 0 },
+  { id: 'guitar', name: 'Guitar', icon: '🎸', stars: 20, price: '$0.99' },
+  { id: 'harp', name: 'Harp', icon: '✨', stars: 40, price: '$0.99' },
+  { id: 'marimba', name: 'Marimba', icon: '🥢', stars: 60, price: '$0.99' },
+  { id: 'flute', name: 'Flute', icon: '🌬️', stars: 90, price: '$0.99' },
+  { id: 'violin', name: 'Violin', icon: '🎻', stars: 120, price: '$0.99' },
+  { id: 'organ', name: 'Organ', icon: '⛪', stars: 160, price: '$0.99' },
+  { id: 'trumpet', name: 'Trumpet', icon: '🎺', stars: 200, price: '$0.99' },
+  { id: 'chip', name: '8-bit', icon: '👾', stars: 250, price: '$0.99' },
 ];
-const instrument = () => INSTRUMENTS.find(x => x.id === save.instrument) || INSTRUMENTS[0];
+const soundOpen = it => !it.stars || totalStars() >= it.stars || !!(save.owned && save.owned[it.id]);
+const instrument = () => { const it = INSTRUMENTS.find(x => x.id === save.instrument); return it && soundOpen(it) ? it : INSTRUMENTS[0]; };
 // zarf: 0'dan vol'e attack'te çıkar, sustain'e iner, rel ile söner; dönen gain'e kaynak bağlanır
 function env(a, t, vol, attack, hold, rel, sustain = 1) {
   const g = a.createGain(); g.connect(master); voices.push(g);
@@ -325,21 +328,48 @@ function drawTitle(now) {
   ctx.save(); ctx.translate(W / 2, 590); ctx.scale(pulse, pulse);
   bigButton(-110, -32, 220, 64, 'Play', GOLD);
   ctx.restore();
-  region(W / 2 - 110, 558, 220, 64, () => { ac(); playPop(); go(() => { mapSong = currentSong(); scene = 'map'; }); });
-  // enstrüman seçici: ‹ ad › , dokununca değişir ve kısa bir arpej çalar
-  const ins = instrument();
-  rr(W / 2 - 120, 650, 240, 46, 23); ctx.fillStyle = '#ffffff12'; ctx.fill();
+  region(W / 2 - 110, 558, 220, 64, () => { ac(); playPop(); browse = null; go(() => { mapSong = currentSong(); scene = 'map'; }); });
+  // ses seçici: ‹ ad › tüm sesleri gezer, her biri kısa bir arpejle dinlenir (kilitliler de: almadan önce duy).
+  // Açık ses seçilir; kilitli seste ortaya dokununca satın alma paneli açılır.
+  const ins = browse || instrument(), open = soundOpen(ins);
+  rr(W / 2 - 120, 650, 240, 46, 23); ctx.fillStyle = open ? '#ffffff12' : '#ffffff08'; ctx.fill();
   text('‹', W / 2 - 98, 681, 24, MUTED, 700); text('›', W / 2 + 98, 681, 24, MUTED, 700);
-  text(`${ins.icon} ${ins.name}`, W / 2, 680, 17, TEXT, 700);
-  text('sound', W / 2, 716, 11, '#6f69a0', 600);
-  region(W / 2 - 120, 650, 80, 46, () => cycleInstrument(-1));
-  region(W / 2 - 40, 650, 160, 46, () => cycleInstrument(1));
+  text(`${open ? ins.icon : '🔒'} ${ins.name}`, W / 2, 680, 17, open ? TEXT : '#a39dcf', 700);
+  if (open) text(`sound · ${INSTRUMENTS.filter(soundOpen).length}/${INSTRUMENTS.length} unlocked`, W / 2, 716, 11, '#6f69a0', 600);
+  else text(`★ ${ins.stars} to unlock (${totalStars()} now) · tap to buy ${ins.price}`, W / 2, 716, 11, '#ffd8a8', 600);
+  region(W / 2 - 120, 650, 70, 46, () => cycleInstrument(-1));
+  region(W / 2 + 50, 650, 70, 46, () => cycleInstrument(1));
+  region(W / 2 - 50, 650, 100, 46, () => open ? cycleInstrument(1) : (playPop(), shop = { it: ins, at: performance.now() }));
   text(`${SONGS.length} songs · ${LEVELS.length} levels · prototype`, W / 2, H - 28, 12, '#5d5788', 500);
+  if (shop) drawShop(now);
 }
-function cycleInstrument(d) {
-  const i = INSTRUMENTS.indexOf(instrument()), n = INSTRUMENTS[(i + d + INSTRUMENTS.length) % INSTRUMENTS.length];
-  save.instrument = n.id; persist(); silence();
-  ['Do', 'Mi', 'Sol', "Do'"].forEach((x, k) => playNote(FREQ[x], 0.38, 0.03 + k * 0.16, k === 3 ? 0.6 : 0.16));
+let browse = null, shop = null;                            // browse: başlıkta göz atılan ses (kilitli olabilir)
+const arpeggio = id => ['Do', 'Mi', 'Sol', "Do'"].forEach((x, k) => playNote(FREQ[x], 0.38, 0.03 + k * 0.16, k === 3 ? 0.6 : 0.16, id));
+function cycleInstrument(d, onlyOpen = false) {           // onlyOpen: harita simgesi yalnız açık sesleri gezer
+  const list = onlyOpen ? INSTRUMENTS.filter(soundOpen) : INSTRUMENTS;
+  const i = Math.max(0, list.indexOf(browse || instrument())), n = list[(i + d + list.length) % list.length];
+  browse = soundOpen(n) ? null : n;
+  if (soundOpen(n)) { save.instrument = n.id; persist(); }
+  silence(); arpeggio(n.id);
+}
+function drawShop(now) {                                   // satın alma paneli (prototip: ödeme yok)
+  const it = shop.it, k = back((now - shop.at) / 350), w = 320, h = 250, x = (W - w) / 2, y = 250 + (1 - k) * 40;
+  ctx.fillStyle = 'rgba(8,6,20,0.75)'; ctx.fillRect(0, 0, W, H);
+  rr(x, y + 6, w, h, 26); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+  rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
+  text(it.icon, W / 2, y + 62, 40, TEXT, 500);
+  text(it.name, W / 2, y + 100, 24, TEXT, 800);
+  text(`Unlocks free at ★ ${it.stars} · you have ${totalStars()}`, W / 2, y + 128, 13, MUTED, 600);
+  text('prototype: no real payment', W / 2, y + 150, 11, '#6f69a0', 600);
+  modal(() => { shop = null; });
+  rr(x + 20, y + h - 76, 110, 52, 26); ctx.fillStyle = '#3a3270'; ctx.fill(); text('Cancel', x + 75, y + h - 43, 16, TEXT, 700);
+  region(x + 20, y + h - 76, 110, 52, () => { playClick(); shop = null; });
+  bigButton(x + 142, y + h - 76, w - 162, 52, `Buy ${it.price}`, GOLD);
+  region(x + 142, y + h - 76, w - 162, 52, () => {
+    save.owned = save.owned || {}; save.owned[it.id] = true; save.instrument = it.id; persist();
+    shop = null; browse = null; silence(); arpeggio(it.id); playStar(2, 0.7);
+  });
+  region(W / 2 - 40, y + 30, 80, 50, () => { silence(); arpeggio(it.id); });   // simgeye dokun: yeniden dinle
 }
 function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
   rr(x, y + 5, w, h, h / 2); ctx.fillStyle = shade(col, -0.45); ctx.fill();
@@ -410,7 +440,7 @@ function drawMap(now) {
   }
   // üst çubuk
   roundIcon(36, 39, 18, '‹', () => go(() => { scene = 'title'; }));
-  roundIcon(80, 39, 18, instrument().icon, () => cycleInstrument(1));     // enstrüman: dokun → sıradaki
+  roundIcon(80, 39, 18, instrument().icon, () => cycleInstrument(1, true));   // ses: dokun → sıradaki açık ses
   rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = '#ffffff12'; ctx.fill();
   star(W - 84, 39, 10, GOLD); text(`${totalStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700);
   // şarkılar arası oklar + noktalar
@@ -540,10 +570,11 @@ function finishRun() {
     const wasDone = songDone(LV.song), old = save.best[LV.id], first = !old;
     const st = LV.fog ? [true, tries <= 3, tries === 1] : [true, !LV.rhythm || q.ok, u <= LV.par];
     if (LV.fog && first && !assisted) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
-    const stars = st.filter(Boolean).length;
+    const stars = st.filter(Boolean).length, wasOpen = INSTRUMENTS.filter(soundOpen);
     if (!old || stars > old.stars || (old.assisted && !assisted)) { save.best[LV.id] = { stars, fog: !!LV.fog, assisted }; }
     persist();
-    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0 };
+    const newSounds = INSTRUMENTS.filter(it => soundOpen(it) && !wasOpen.includes(it));   // yıldızla yeni açılan sesler
+    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0, newSounds };
     // kazanma fanfarı
     const a = 0.0;
     ['Do', 'Mi', 'Sol'].forEach((n, i) => playNote(FREQ[n] * 2, 0.22, a + i * 0.08));
@@ -1071,6 +1102,7 @@ function drawWin(now) {
   else if (!win.st[1]) tip = rhythmTip(win.q, win.res, win.lvv);
   else if (!win.st[2]) tip = `You used ${win.u} mirrors · ${LV.par} is enough`;
   if (tip) text(tip, W / 2, y + 312, 13, '#ffd8a8', 600);
+  if (win.newSounds.length && t > 1.5) text(`🔓 New sound: ${win.newSounds.map(it => it.icon + ' ' + it.name).join(', ')}`, W / 2, y + (tip ? 290 : 312), 14, '#8ce99a', 700);
   drawParts(DT);
   // düğmeler
   const songEnd = win.songJustDone, last = li === LEVELS.length - 1;

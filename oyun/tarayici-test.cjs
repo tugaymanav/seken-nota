@@ -161,6 +161,23 @@ async function shot(name) {
     await shot(`odul-canli-${sid}`);
   }
 
+  // ---- ses kilitleri ve satın alma (--magaza): temiz kayıtta yalnız 2 ses açık; Harp'a göz at, satın al ----
+  if (process.argv.includes('--magaza')) {
+    const r = await ev(`(() => {
+      save = { best: {}, layouts: {}, tries: {}, assisted: {} }; scene = 'title'; browse = null; shop = null;
+      const open0 = INSTRUMENTS.filter(soundOpen).map(x => x.id);
+      cycleInstrument(1); cycleInstrument(1); const b = browse && browse.id, sel0 = instrument().id;
+      return { open0, b, sel0 };
+    })()`);
+    await sleep(400); await shot('magaza-1-kilitli');
+    await ev(`shop = { it: browse, at: performance.now() - 1000 }; true`); await sleep(300); await shot('magaza-2-panel');
+    const r2 = await ev(`(() => { save.owned = { harp: true }; save.instrument = 'harp'; shop = null; browse = null;
+      const a = instrument().id; cycleInstrument(1, true); const b = instrument().id;
+      LEVELS.slice(0, 7).forEach(l => save.best[l.id] = { stars: 3 }); const c = INSTRUMENTS.filter(soundOpen).map(x => x.id);
+      save = { best: {}, layouts: {}, tries: {}, assisted: {} }; return { a, b, c }; })()`);
+    console.log(`Mağaza: başta açık ${r.open0.join(',')} · göz atılan ${r.b} (seçili kaldı: ${r.sel0}) · satın alınca ${r2.a}, harita simgesi sonraki açık ses ${r2.b} · 21★ ile açık ${r2.c.join(',')}`);
+  }
+
   // ---- ekran görüntüleri ----
   if (process.argv.includes('--resim')) {
     const sols = solFile ? JSON.parse(fs.readFileSync(solFile, 'utf8')) : {};

@@ -41,7 +41,8 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 19–28. **Tonlar (23 Kasım 2026'da eklendi), şarkı başına 3 bölüm (2 solo + 1 düet/kanon):** Auld Lang Syne, Brahms' Lullaby, Amazing Grace (Do majör) · Yankee Doodle (Re majör, F♯ C♯) · Clementine (Fa majör, B♭) · Minuet in G (Sol majör, kalın F♯) · Eine kleine Nachtmusik (Sol majör, akor notalarından kanon) · Spring (Mi majör) · Greensleeves (La minör, ince F) · The Entertainer (kromatik, senkop, on altılık).
 
 ## Enstrümanlar
-- `oyun.js` `SYNTH`: Music Box, Piano, Guitar ve Harp (Karplus-Strong tel), Violin, Flute, Trumpet, Organ, Marimba, 8-bit. Hepsi Web Audio sentezi, ses dosyası yok. Seçim başlık ekranında (‹ ad ›) ve harita üst çubuğundaki simgede; `save.instrument`'a kaydedilir.
+- `oyun.js` `SYNTH`: Music Box, Piano, Guitar ve Harp (Karplus-Strong tel), Violin, Flute, Trumpet, Organ, Marimba, 8-bit. Hepsi Web Audio sentezi, ses dosyası yok. Hepsi aynı melodiyi çalar, yalnız tını değişir. Seçim başlık ekranında (‹ ad ›) ve harita üst çubuğundaki simgede; `save.instrument`'a kaydedilir.
+- **Ses kilitleri (23 Kasım 2026):** Music Box ve Piano bedava. Diğer 8 ses toplam yıldızla açılır: Guitar 20, Harp 40, Marimba 60, Flute 90, Violin 120, Organ 160, Trumpet 200, 8-bit 250 (en çok 306 yıldız var). Her biri $0.99'a hemen satın alınabilir. Prototipte ödeme yok, satın alma yalnızca `save.owned`'a yazar. Başlıktaki seçici kilitli sesleri de gezer ve dinletir (önce duy, sonra al); kilitli seste ortaya dokununca satın alma paneli açılır. Harita simgesi yalnız açık sesleri gezer. Yıldızla yeni ses açılınca kazanma ekranında "🔓 New sound" yazar. Eşikler ve fiyat `INSTRUMENTS` dizisinde (`stars`, `price`).
 - `playNote(f, vol, when, dur)`: dur ile keman/flüt/trompet/org notayı süresi kadar tutar. `LOUD` = enstrüman başına ses dengesi (testteki RMS ölçümüne göre).
 - Yankı: `ac()` içindeki tek gecikme hattı (master'a bağlı, tüm enstrümanları etkiler). 23 Kasım 2026'dan beri 0.11 sn, geri besleme 0.12, ıslak 0.07 (eskisi 0.23 / 0.32 / 0.22, fazla yankılıydı).
 - Ödül eşliği (şarkının tamamı / Hear the song): `accompany()` şarkının ölçüsüne göre çalar: güçlü vuruşta bas (aynı akorda ikinci yarıda beşli), zayıf vuruşlarda hafif akor vuruşu (4/4: 2 ve 4, 3/4: 2 ve 3, 6/8: 2-3-5-6), altta yumuşak tutulan akor; son ölçüde tutulan tonik. Akor her yarım ölçüde (4/4, 6/8) ya da ölçüde (3/4) o aralıktaki notalara göre `chords` listesinden seçilir (`chordOf` adı çözer: C, Am, Bb, F#m…). Ölçü bilgisi `bolumler.js` `METER` tablosunda: `meter`, `pickup` (ön vuruş), `rebar` (ölçü her cümlede yeniden kurulur; verideki esler kısaltılmış şarkılar için), `pick` (cümleye özel ön vuruş).
@@ -79,28 +80,8 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün (7. tur, kullanıcının bulduğu hatalar): Old MacDonald B'nin son notası (E-I-E-I-O'nun O'su) 2 → 4 vuruş, sonraki cümleye erken geçmesin. C (Moo Moo) 'G, G, C C C- C C C-' oldu (ikinci G, G, kalktı; ab-C haritası yeniden üretildi, 8 nota). When the Saints ödül ekranı: altın topun cevabı sırasında ekran donuk kalıyordu (yalnız melodi izleniyordu); artık iki sesli şarkılarda altın topun notası altın halkalı ikinci dairede gösterilir. Tarayıcı testine `--odul id,id` eklendi (ödül ekranı gerçek zamanlı: kurulum süresi, ses saati, nota ilerlemesi). 102/102 bölüm oyunda 3★, ab-C gerçek zamanlı 3★.
 
-## Planlanan büyük özellik: Orkestra (çoklu enstrüman), KARARLAŞTI, ev bilgisayarında yapılacak
-23 Kasım 2026'da iş bilgisayarında kararlaştırıldı. Kullanıcı kodlamayı ve yapılandırmayı ev bilgisayarında yapmak istiyor. Henüz hiçbir kod yazılmadı.
-
-**Kullanıcının kararları:**
-- Her şarkı çoklu enstrümanla çalınabilir olacak. Şarkılar buna uygun düzenlenecek (bestelenecek).
-- Başta yalnızca piyano açık, oyuncu piyano melodisini çalar (bugünkü bölümler).
-- Belli bir noktada sırayla yeni enstrümanlar açılır: **Piyano → Keman (50. bölüm) → Çello (~80) → Flüt (~110)**. Her biri şarkıda ayrı bir rol üstlenir: piyano melodi, keman karşı ezgi, çello bas, flüt üst ses. Eşikler sonra ayarlanabilir; piyanoda şu an 102 bölüm olduğundan flüt eşiği yeniden düşünülmeli. Davul, bonus ritim bölümlerine kalır (Fikir havuzuna bak).
-- Oyuncu, piyanosunu bitirdiği şarkıların üzerine yeni enstrümanın partisini çalar.
-- Yerleşim: **şarkı haritasında enstrüman sekmeleri** (Piyano / Keman / Çello / Flüt). Kilitli sekmede kilit ve eşik gösterilir. Ana ilerleme bozulmaz.
-- **10'lu ses seçici kalkacak** (başlık ekranı ve harita üst çubuğundaki simge). Enstrüman, partinin rolünden gelir.
-- **Bölüm sayısı besteye göre:** her bölümde her enstrüman olmak zorunda değil. Örnek: 4 cümlelik bir şarkıda keman 2. ve 3. cümlede, flüt 1. ve 3. cümlede, çello 2. ve 4. cümlede olabilir; ya da hepsi her cümlede.
-
-**Uygulama planı (kod incelenerek çıkarıldı):**
-1. Veri (`bolumler.js`): şarkıya `arr = { violin: { A: '...', B: '...' }, cello: {...}, flute: {...} }` eklenir. Anahtarlar cümle anahtarları, değerler `line()` biçiminde ama es (`r:2`) destekli. Baştaki es = gecikme (`delay`, harm'daki gibi), aradaki es = önceki notanın süresine eklenir. Birleşik cümleler (AB, CD, AAB…) tek cümlelerin partileri art arda eklenerek kurulur. Birleşik anahtarın hangi cümlelerden oluştuğu nota dizilerinin eşleşmesinden (DP) bulunabilir ya da `cat` çağrıları kaydedilebilir.
-2. Yazım aralığı: partiler ızgaranın nota kümesinde (SN.NOTES) yazılır, çalarken enstrümana göre oktav kaydırılır: çello −12 (f/2), flüt +12, keman yazıldığı gibi. Yeni nota harfi gerekmez.
-3. Bölümler: her piyano bölümünün cümlesi için, düzenlemede o enstrümanın partisi varsa (en az 2–3 nota) bir enstrüman bölümü otomatik kurulur. Kimlik `<piyano-id>~vn` / `~vc` / `~fl`, alanları `inst`, `base` (piyano bölümü). (Şarkı, cümle, enstrüman) başına tek bölüm olur (v1 ile v2 aynı cümle, çift kurulmasın). Usta Turu ve İki Ses (derleme şarkılar) `arr` almaz.
-4. Üretim: enstrüman bölümünün `gen` tarifi piyano bölümünden türetilir (yeni seed; iki top alanları minShare/turnsEach çıkarılır; elle çizilmiş v1/v2 için varsayılan küçük tarif). `uret.cjs` palette'ine `arr` notaları da eklenir. check.cjs ve uret.cjs LEVELS'i dolaştığı için kendiliğinden kapsar.
-5. Oynanış: enstrüman bölümünde top partiyi çalar, piyano melodisi (ve varsa altın topun 2. sesi) **eşlik olarak otomatik** çalar. Hizalama: topun ilk notası zamanı − delay × k adım = cümlenin başı. Gecikme büyükse `lead` artırılır. `playTarget` (Listen) de partiyi eşlikle birlikte çalar.
-6. İlerleme kodu: `unlocked(i)`, `songLevels`, `songDone`, `currentSong`, `totalStars`, harita düğümleri, kazanma ekranındaki "Next" (`li + 1`) ve başlıktaki "Level N" bugün tüm LEVELS dizisine bakıyor. Bunlar piyano bölümleri (`!l.inst`) üzerinden çalışacak şekilde ayrılmalı, enstrüman bölümleri için ayrı sıra ve "sonraki" mantığı kurulmalı. Kilit: enstrüman açık (piyanoda bitirilen bölüm sayısı ≥ eşik) VE piyano karşılığı bitmiş.
-7. Ses: `playNote` enstrümanı parametre olarak alır, piyano bölümleri 'piano' kullanır. `SYNTH`'e çello eklenir (koyu, yavaş girişli yaylı). Ödül çalımında melodi, harm ve **oyuncunun bitirdiği enstrüman bölümlerinin partileri** birlikte çalar (parça parça kilit açılımı). Çello açıldığında sentez bas susturulur, akor vuruşu ve altlık kalabilir.
-8. Beste: 28 şarkı × 3 enstrüman. Önerilen sıra: önce sistem + ilk 6 şarkı (star, moon, lamb, fj, ode, jb) tam düzenleme ile denenir, beğenilirse kalan şarkılar sonraki oturumlarda yazılır.
-9. Test: tarayıcı testine enstrüman bölümü oynatma (eşlik hizası), sekmeler ve kilitler için ekran görüntüsü eklenir. Ödül testi yeni partilerle tepe ve hata ölçer.
+## Orkestra denemesi: kaldırıldı (23 Kasım 2026, ev)
+Keman (karşı ezgi), çello (bas) ve flüt (üst ses) partileriyle 59 enstrüman bölümü, harita sekmeleri ve ödülde orkestra yapıldı (commit c3b6ba2). Kullanıcı dinledi: eklenen partiler şarkıların orijinalini çok bozuyordu. Commit geri alındı (fa5d859). Yerine aynı notalar için satın alınabilir/kilidi açılabilir ses seçenekleri geldi (Enstrümanlar bölümüne bak). Kod geri lazım olursa: `git show c3b6ba2`.
 
 ## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
 Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.
@@ -131,7 +112,8 @@ Kullanıcının fikirleri:
 - Bonus ritim bölümleri: şarkı çalarken oyuncu ritme tıklayarak eşlik eder, isabete göre puan/para kazanır. Notlar: zamanlama AC saatiyle ölçülür (Mükemmel ±50 ms, İyi ±100 ms); kulaklık/telefon gecikmesi için kalibrasyon ekranı gerekir (`AudioContext.outputLatency` + "vuruşa dokun" ayarı). Zorluk: vuruş (kolay), 2. ve 4. vuruşa alkış (orta), melodinin ritmi (zor). Oyunun kimliğine uygun görsel: top aynalara doğru gider, dokununca seker. Oyunda henüz para yok; ne işe yarayacağı (enstrüman, tema, ipucu) birlikte tasarlanmalı.
 
 ## Sıradaki adım
-- **Ev bilgisayarında: Orkestra özelliği** (yukarıdaki plan). Önce sistem + ilk 6 şarkının düzenlemesi.
+- **Ses kilitlerini dene:** eşikler (20…250 yıldız) ve fiyat uygun mu? Sırada ne yapılacağına kullanıcı karar verecek (orkestra kaldırıldı, fikir havuzuna bak).
+- Test: `node oyun/tarayici-test.cjs <çıktı> --magaza` (kilitli ses, satın alma paneli ekran görüntüsü).
 - Fikir havuzundan (yukarıda) hangilerinin yapılacağına kullanıcı karar verecek.
 - Ödül eşliğini dinle (Hear the song): ritme oturuyor mu, yüksekliği iyi mi? 3/4 şarkılar (Lullaby, Amazing Grace, Clementine, Greensleeves) ve ön vuruşlular (Auld Lang Syne, Saints, Spring) özellikle. Akor seçimi kulağa yanlış gelen yer olursa `METER`/`chords` ayarlanır.
 - Yeni yankı ayarını dinle: hâlâ fazlaysa ıslak sinyal 0.04'e inebilir, tamamen kuru isteniyorsa yankı hattı kaldırılabilir.
