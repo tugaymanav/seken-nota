@@ -79,7 +79,36 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün (7. tur, kullanıcının bulduğu hatalar): Old MacDonald B'nin son notası (E-I-E-I-O'nun O'su) 2 → 4 vuruş, sonraki cümleye erken geçmesin. C (Moo Moo) 'G, G, C C C- C C C-' oldu (ikinci G, G, kalktı; ab-C haritası yeniden üretildi, 8 nota). When the Saints ödül ekranı: altın topun cevabı sırasında ekran donuk kalıyordu (yalnız melodi izleniyordu); artık iki sesli şarkılarda altın topun notası altın halkalı ikinci dairede gösterilir. Tarayıcı testine `--odul id,id` eklendi (ödül ekranı gerçek zamanlı: kurulum süresi, ses saati, nota ilerlemesi). 102/102 bölüm oyunda 3★, ab-C gerçek zamanlı 3★.
 
+## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
+Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.
+
+**Önerilen sıra:** 1) Kulak modu, 2) Prizma, 3) Diyez/bemol kapısı.
+
+Yeni mekanikler (bölüm içi):
+- Prizma (bölücü): top ikiye ayrılır, tek toptan düet/armoni çıkar. İki Ses'in doğal devamı.
+- Diyez/bemol kapısı: içinden geçen top bir sonraki notayı yarım ses (ya da oktav) kaydırır; aynı nota karesi iki farklı nota olur.
+- Hız karesi: top bundan sonra yarım/çift hızla gider; ritim yıldızı hız karelerinin yerleşimiyle kazanılır (noktalı ritim, on altılık).
+- Dönen ayna: her çarpışta 90° döner; kendini kesen yollarda ilk ve ikinci geçiş farklı yöne gider.
+- Kilitli kapı: belli bir nota çalınınca açılan duvar.
+- Işınlayıcı çifti.
+
+Zorluk seviyeleri (mevcut 102 bölümün üstüne):
+- Kulak modu: renkler ve harfler gizli, kareye dokununca yalnız ses. Yeni harita gerekmez.
+- Kör koşu: yol önizlemesi kapalı; başarana 4. "usta yıldızı".
+- Kolay mod: fazladan ayna, ilk aynanın yeri ipucu.
+
+İçerik ve tekrar oynanabilirlik:
+- Günlük bulmaca: tarihten seed, `uret.cjs` ile; seri sayacı.
+- Şarkı turu: bir şarkının tüm bölümleri arka arkaya, sonunda şarkı tek parça.
+- Serbest mod / bölüm editörü: oyuncu melodi yazar, üretici harita kurar, paylaşım kodu.
+- Ödül olarak enstrüman açma (şu an 10'u da baştan açık).
+
+Kullanıcının fikirleri:
+- Şarkıları daha çok enstrümanla çalmak (topluluk/orkestra düzenlemesi). Uygulama notu: `accompany()` bas, akor vuruşu ve altlık olaylarını zaten üretiyor. Bunlar ham `tone()` yerine `SYNTH` enstrümanlarına yönlendirilebilir (bas: gitar/marimba, akor: piyano/arp, altlık: org/keman) ve ölçüye oturan hafif bir davul (gürültüden sentez: kick, snare, hi-hat) eklenebilir. Şarkıya göre hazır düzenler olabilir (klasik: yaylı + arp, halk: gitar + flüt, 8-bit). Yıldız topladıkça "orkestraya" yeni çalgı katılabilir. Hepsi sentez, indirme boyutu değişmez.
+- Bonus ritim bölümleri: şarkı çalarken oyuncu ritme tıklayarak eşlik eder, isabete göre puan/para kazanır. Notlar: zamanlama AC saatiyle ölçülür (Mükemmel ±50 ms, İyi ±100 ms); kulaklık/telefon gecikmesi için kalibrasyon ekranı gerekir (`AudioContext.outputLatency` + "vuruşa dokun" ayarı). Zorluk: vuruş (kolay), 2. ve 4. vuruşa alkış (orta), melodinin ritmi (zor). Oyunun kimliğine uygun görsel: top aynalara doğru gider, dokununca seker. Oyunda henüz para yok; ne işe yarayacağı (enstrüman, tema, ipucu) birlikte tasarlanmalı.
+
 ## Sıradaki adım
+- Fikir havuzundan (yukarıda) hangilerinin yapılacağına kullanıcı karar verecek.
 - Ödül eşliğini dinle (Hear the song): ritme oturuyor mu, yüksekliği iyi mi? 3/4 şarkılar (Lullaby, Amazing Grace, Clementine, Greensleeves) ve ön vuruşlular (Auld Lang Syne, Saints, Spring) özellikle. Akor seçimi kulağa yanlış gelen yer olursa `METER`/`chords` ayarlanır.
 - Yeni yankı ayarını dinle: hâlâ fazlaysa ıslak sinyal 0.04'e inebilir, tamamen kuru isteniyorsa yankı hattı kaldırılabilir.
 - Tarayıcıda dene: süre simgeleri yerinde mi, kalın notalar okunuyor mu, ⚡⚡ on altılık hızı oynanabilir mi?
