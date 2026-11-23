@@ -1,0 +1,41 @@
+# Seken Nota: Devam Notu
+
+Bu dosya her çalışma oturumunun sonunda güncellenir ve commit'lenir. Ev ve iş bilgisayarı arasında "nerede kalmıştık?" sorusunun cevabı burada.
+
+## Oyun nedir?
+Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya ayna koyar (dokundukça döner: / — \ |, sonra kalkar). Amaç: şarkı cümlesini doğru sırada ve doğru ritimde çaldırmak. Yıldızlar: 1★ doğru notalar, 2★ doğru ritim, 3★ en fazla "par" kadar ayna. Arayüz Türkçe; vanilla JS ve canvas kullanılıyor, derleme adımı yok.
+
+## Klasörler
+- `oyun/`: asıl oyun. Tarayıcıda `oyun/index.html` dosyasını aç.
+  - `bolumler.js`: şarkılar ve bölümler (zorluk eğrisi burada).
+  - `haritalar.js`: üretilmiş haritalar (elle düzenleme, `uret.cjs` yazar).
+  - `oyun.js`: çizim, ses, sahneler, kayıt (localStorage `sekenNota.dilim.v1`).
+- `izgara/`: kurallar (`core.js`), çözücü, harita üretici (`genlib.cjs`), zorluk ölçümü (`zorluk.cjs`). Hem tarayıcı hem Node kullanır.
+- Kök dizindeki `index.html` ve `game.js`: ilk fizik prototipi (artık kullanılmıyor).
+
+## Araçlar
+- `node oyun/check.cjs`: her bölümün 3★ ile çözülebildiğini doğrular. Değişiklikten sonra mutlaka çalıştır.
+- `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
+- Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
+
+## İlerleme (12 şarkı, 47 bölüm)
+1–6. Parlak Yıldız, Ay Işığında, Mary'nin Kuzusu, Tembel Çocuk, Neşeye Övgü, Çan Sesleri: ana yol, mekanikler sırayla açılır (ayna, es, duvar, sekme, sabit ayna, hızlı top).
+7. Usta Turu: sis ve kesişen yollar.
+8. İki Ses: iki top, düet ve kanon.
+9–12. **Zor şarkılar (23 Kasım 2026'da eklendi):**
+   - Daha Dün Annemizin (`dd-1..4`): 9×9 ve 10×10, 11–12 tuzak, çok sabit ayna.
+   - Londra Köprüsü (`lb-A..C`): sissiz kesişen yollar, noktalı ritim.
+   - Ali Baba'nın Çiftliği (`ab-A, C, D, E`): tekrar eden notalar, sekme; sonuncusu sisli.
+   - Sür Sür Kayığı (`row-A..D`, `row-K`): **yeni nota ince Do (`Do'`, harita harfi `D`)**, 6/8 (vuruş = sekizlik), sisli bölüm, final iki toplu kanon.
+
+## Oturum geçmişi
+- **22 Kasım 2026 (ev):** Fizik prototipi, ızgara sürümü, oyun dilimi (31 bölüm). Devam notu yazılmamıştı.
+- **23 Kasım 2026 (iş):** Repo iş bilgisayarına çekildi. İnce Do eklendi (core, genlib, check, oyun: ses, renk, ödül akoru). 4 yeni şarkı ve 16 zor bölüm eklendi. Bölüm başına 2. ses tanımlanabiliyor (`L({ harm })`).
+
+  - Üretim notları: row-B ve row-D ilk denemede üretilemedi (kısa aralıklar 10×10'a yayılamıyor), `k: 2` ile çözüldü. lb-A'nın kolaylık değeri 1.00, yani kendi grubuna göre kolay; bölümün başı olduğu için bilerek bırakıldı. En uzun üretimler lb-C, ab-C ve ab-D (her biri yaklaşık 4–5 dk). `check.cjs`: 47 bölümün hepsi 3★ ile çözülebiliyor, her birinin tek bir 3★ çözümü var.
+  - Tarayıcıda henüz oynanıp test edilmedi.
+
+## Sıradaki adım
+- Yeni 16 bölümü tarayıcıda oyna: zorluk sırası doğru mu, haritalar okunaklı mı (10×10'da kareler yaklaşık 38 px)? İnce Do'nun rengi (açık pembe) Si'den ayırt ediliyor mu?
+- Beğenilmeyen haritaları `seed` değiştirip yeniden üret.
+- Fikirler: zor şarkılar için yeni bir mekanik; Sür Sür Kayığı ödül çalımını kanon olarak çalmak; ana menüde zor bölüme geçiş göstergesi.

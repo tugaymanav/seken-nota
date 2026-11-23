@@ -86,6 +86,45 @@
     } });
   SONG.iki = SONGS[SONGS.length - 1];
 
+  // ---- Zor şarkılar (İki Ses'ten sonra): 10×10'a varan ızgara, çok tuzak, sabit ayna, kesişen yol, sis ----
+  // Fazladan cümleler (order'da olmayan, ör. 'AB') yalnızca bölümlerde kullanılır: iki cümle tek nefeste.
+  const add = s => { SONGS.push(s); SONG[s.id] = s; };
+  add({ id: 'dd', title: 'Daha Dün Annemizin', tempo: 110, order: ['A', 'B', 'A', 'C', 'D', 'E', 'A', 'C'],
+    phrases: {
+      A: line('Sol Mi Mi:2 Fa Re Re:2'),
+      B: line('Do Re Mi Fa Sol Sol Sol:2'),
+      C: line('Do Mi Sol Sol Do:4'),
+      D: line('Re Re Re Re Re Mi Fa:2'),
+      E: line('Mi Mi Mi Mi Mi Fa Sol:2'),
+    } });
+  SONG.dd.phrases.AB = cat(SONG.dd.phrases.A, SONG.dd.phrases.B);
+  SONG.dd.phrases.AC = cat(SONG.dd.phrases.A, SONG.dd.phrases.C);
+  add({ id: 'lb', title: 'Londra Köprüsü', tempo: 104, order: ['A', 'B', 'A', 'C'],
+    phrases: {
+      A: line('Sol:1.5 La:0.5 Sol Fa Mi Fa Sol:2'),
+      B: line('Re Mi Fa:2 Mi Fa Sol:2'),
+      C: line('Re:2 Sol:2 Mi Do:2'),
+    } });
+  SONG.lb.phrases.AC = cat(SONG.lb.phrases.A, SONG.lb.phrases.C);
+  // "with a moo moo": aslında alçak Sol; oyunda tek oktav olduğundan aynı Sol kullanılır.
+  add({ id: 'ab', title: 'Ali Baba\'nın Çiftliği', tempo: 112, order: ['A', 'B', 'A', 'B', 'C', 'D', 'A', 'B'],
+    phrases: {
+      A: line('Do Do Do Sol La La Sol:2'),
+      B: line('Mi Mi Re Re Do:2'),
+      C: line('Sol:0.5 Sol:0.5 Do Do Do:2 Sol:0.5 Sol:0.5 Do Do Do:2'),
+      D: line('Do:0.5 Do:0.5 Do Do:0.5 Do:0.5 Do Do:0.5 Do:0.5 Do:0.5 Do:0.5 Do Do'),
+    } });
+  SONG.ab.phrases.AB = cat(SONG.ab.phrases.A, SONG.ab.phrases.B);
+  // 6/8: bir vuruş = sekizlik (tempo sekizlik/dk). C cümlesinde ince Do (Do').
+  add({ id: 'row', title: 'Sür Sür Kayığı', tempo: 180, order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line('Do:3 Do:3 Do:2 Re Mi:3'),
+      B: line('Mi:2 Re Mi:2 Fa Sol:6'),
+      C: line("Do' Do' Do' Sol Sol Sol Mi Mi Mi Do Do Do"),
+      D: line('Sol:2 Fa Mi:2 Re Do:6'),
+    } });
+  SONG.row.phrases.AB = cat(SONG.row.phrases.A, SONG.row.phrases.B);
+
   // Bölüm kurucu: notalar/vuruşlar şarkı cümlesinden.
   // k = bir vuruş kaç kare: cümlede yarım vuruş varsa en az 2. İleri bölümlerde k = 2 ile notalar
   // arasında boş kareler açılır, yol ızgaraya yayılır (top da o oranda hızlı gider: tempo × k).
@@ -99,7 +138,7 @@
     lv.tempo = s.tempo * k;
     lv.notes = ph.map(x => x[0]);
     lv.beats = ph.slice(0, -1).map(x => x[1] * k);
-    const h = s.harm && s.harm[o.phrase];
+    const h = o.harm || (s.harm && s.harm[o.phrase]);     // o.harm: yalnızca bu bölüme ait 2. ses
     if (h) {                                              // iki top: parts[0] melodi, parts[1] 2. ses
       lv.parts = [
         { notes: lv.notes, beats: lv.beats, delay: 0 },
@@ -204,6 +243,52 @@
         gen: { cross: 0.5, minShare: 2, turnsEach: [2, 4], rows: 9, cols: 9, turns: [4, 7], par: 5, decoys: 5, walls: 2, fixed: 1, spread: 0.8, lead: [1, 4], seed: 805, tries: 80000 } }),
     L({ id: 'i6', song: 'iki', phrase: 'F', title: 'Çan Korosu', intro: ['Final: on bir notalık iki ses.', 'Mi Mi Mi- üstünde Sol Sol Sol-'],
         gen: { cross: 0.9, minShare: 1, turnsEach: [2, 4], rows: 9, cols: 9, turns: [4, 8], par: 6, decoys: 6, walls: 2, fixed: 1, fixedDecoys: 1, spread: 0.75, lead: [1, 4], seed: 806, tries: 150000 } }),
+
+    // ======== ZOR ŞARKILAR: buradan sonrası İki Ses'ten de zor ========
+    // ---- 9. Daha Dün Annemizin: kalabalık ızgara (çok tuzak, çok sabit ayna), 10×10 ----
+    L({ id: 'dd-1', song: 'dd', phrase: 'AB', k: 2, title: 'Kalabalık', isNew: true,
+        intro: ['Zor şarkılar başlıyor!', 'Izgara büyüdü, tuzaklar çoğaldı.', 'Sol Mi Mi-  Fa Re Re-  Do Re Mi Fa Sol Sol Sol-'],
+        gen: { rows: 9, cols: 9, turns: [5, 7], par: 5, decoys: 11, walls: 4, fixed: 2, fixedDecoys: 2, spread: 0.85, lead: [2, 7], seed: 901, tries: 80000 } }),
+    L({ id: 'dd-2', song: 'dd', phrase: 'D', k: 2, title: 'Beş Re', intro: ['Re Re Re Re Re Mi Fa-', 'Beş Re: hangi Re karesi?'],
+        gen: { rows: 10, cols: 10, turns: [4, 6], par: 5, bounce: true, decoys: 11, walls: 5, fixed: 2, fixedDecoys: 2, spread: 0.8, lead: [2, 7], seed: 902, tries: 80000 } }),
+    L({ id: 'dd-3', song: 'dd', phrase: 'E', k: 2, title: 'Beş Mi', intro: ['Mi Mi Mi Mi Mi Fa Sol-', 'Sabit aynalar seni yanlış Mi\'ye götürebilir.'],
+        gen: { rows: 10, cols: 10, turns: [5, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 903, tries: 80000 } }),
+    L({ id: 'dd-4', song: 'dd', phrase: 'AC', k: 2, title: 'Eve Dönüş Yolu', intro: ['Sol Mi Mi-  Fa Re Re-  Do Mi Sol Sol Do--', 'On bir nota, on iki tuzak.'],
+        gen: { rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 904, tries: 100000 } }),
+
+    // ---- 10. Londra Köprüsü: kesişen yollar (sissiz), noktalı ritim ----
+    L({ id: 'lb-A', song: 'lb', phrase: 'A', k: 2, title: 'Köprü', isNew: true,
+        intro: ['Yol yine kendini kesiyor,', 'ama bu kez sis yok, hepsi görünür.', 'Sol uzun, La çok kısa: yan yana.'],
+        gen: { hard: true, cross: 0.6, rev: 0.08, minCross: 2, rows: 9, cols: 9, turns: [4, 6], par: 5, spare: 1, decoys: 7, walls: 2, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1011, tries: 250000, pool: 20 } }),
+    L({ id: 'lb-B', song: 'lb', phrase: 'B', k: 2, title: 'Yıkılıyor', intro: ['Re Mi Fa-  Mi Fa Sol-', 'Yedek ayna yok.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 6], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1002, tries: 150000, pool: 20 } }),
+    L({ id: 'lb-C', song: 'lb', phrase: 'AC', k: 2, title: 'Güzel Leydim', intro: ['İki cümle tek nefeste,', 'yol kendini en az üç kez keser.'],
+        gen: { hard: true, cross: 0.6, rev: 0.08, minCross: 3, rows: 10, cols: 10, turns: [5, 8], par: 6, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.85, lead: [2, 6], seed: 1003, tries: 200000, pool: 15 } }),
+
+    // ---- 11. Ali Baba'nın Çiftliği: tekrar eden notalar, sekme, sis ----
+    L({ id: 'ab-A', song: 'ab', phrase: 'A', k: 2, title: 'Çiftlik', intro: ['Do Do Do Sol La La Sol-', 'Kalabalık bir çiftlik.'],
+        gen: { rows: 10, cols: 10, turns: [4, 6], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1101, tries: 80000 } }),
+    L({ id: 'ab-C', song: 'ab', phrase: 'C', title: 'Mu Mu', intro: ['Sol Sol Do Do Do-, iki kez.', 'Yol kendini kesiyor.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1102, tries: 150000, pool: 20 } }),
+    L({ id: 'ab-D', song: 'ab', phrase: 'D', title: 'Her Yerde Do', intro: ['On iki Do!', 'Sekmeyi ve aynı Do karesine', 'yeniden uğramayı düşün.'],
+        gen: { hard: true, cross: 0.7, rev: 0.1, minCross: 2, bounce: true, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 7, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 1103, tries: 150000, pool: 20 } }),
+    L({ id: 'ab-E', song: 'ab', fog: true, phrase: 'AB', k: 2, title: 'Sisli Çiftlik', intro: ['Sis geri döndü.', 'Do Do Do Sol La La Sol-  Mi Mi Re Re Do-'],
+        gen: { hard: true, cross: 0.6, rev: 0.08, minCross: 2, rows: 10, cols: 10, turns: [5, 7], par: 5, spare: 0, decoys: 7, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1104, tries: 200000, pool: 15 } }),
+
+    // ---- 12. Sür Sür Kayığı: ince Do, uzun 6/8 notalar, sis, final kanon ----
+    L({ id: 'row-A', song: 'row', phrase: 'A', title: 'Kayık', intro: ['6/8: notalar uzun, aralar geniş.', 'Do--- Do--- Do-- Re Mi'],
+        gen: { rows: 10, cols: 10, turns: [4, 6], par: 4, decoys: 11, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1201, tries: 80000 } }),
+    L({ id: 'row-B', song: 'row', phrase: 'B', k: 2, title: 'Dere', intro: ['Mi-- Re Mi-- Fa Sol------', 'Uzun Sol\'den sonra yol bitmez.'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1202, tries: 80000 } }),
+    L({ id: 'row-C', song: 'row', phrase: 'C', title: 'İnce Do', isNew: true,
+        intro: ["Yeni nota: ince Do (Do').", 'Do\'dan bir oktav yüksek, açık pembe.', "Do' Do' Do'  Sol Sol Sol  Mi Mi Mi  Do Do Do"],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1203, tries: 150000, pool: 20 } }),
+    L({ id: 'row-D', song: 'row', fog: true, phrase: 'D', k: 2, title: 'Rüya', intro: ['Hayat bir rüya.', 'Sol-- Fa Mi-- Re Do-----', 'Sisli ve yedeksiz.'],
+        gen: { hard: true, cross: 0.6, rev: 0.08, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1204, tries: 200000, pool: 15 } }),
+    L({ id: 'row-K', song: 'row', phrase: 'AB', title: 'Büyük Kanon', isNew: true,
+        harm: { line: cat(SONG.row.phrases.A, SONG.row.phrases.B), delay: 12 },
+        intro: ['Final: Sür Sür Kayığı kanonu!', 'Altın top aynı şarkıya', 'iki ölçü geriden girer.', 'Aynalar ortak, ızgara kalabalık.'],
+        gen: { cross: 0.9, minShare: 2, turnsEach: [2, 4], rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 8, walls: 3, fixed: 1, fixedDecoys: 1, spread: 0.8, lead: [1, 4], seed: 1205, tries: 200000 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];

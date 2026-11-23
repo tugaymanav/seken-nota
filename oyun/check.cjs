@@ -13,7 +13,7 @@ for (const lv of LEVELS) {
   const three = sols.filter(s => s.stars === 3).sort((a, b) => a.used - b.used);
   const walls = lv.map.join('').split('#').length - 1;
   const fixed = lv.map.join('').replace(/[^/\\]/g, '').length;
-  const decoys = lv.map.join('').replace(/[^drmfslt]/g, '').length - lv.notes.length;
+  const decoys = lv.map.join('').replace(/[^drmfsltD]/g, '').length - lv.notes.length;
   if (!three.length) bad++;
   out[lv.id] = three.length ? three[0].mirrors : null;
   if (!process.argv.includes('--json'))

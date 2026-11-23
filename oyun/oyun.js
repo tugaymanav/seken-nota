@@ -5,8 +5,8 @@
 
 const W = 420, H = 780;
 const LEVELS = window.SN_LEVELS, SONGS = window.SN_SONGS, SONG = window.SN_SONG;
-const FREQ = { Do: 261.63, Re: 293.66, Mi: 329.63, Fa: 349.23, Sol: 392.0, La: 440.0, Si: 493.88 };
-const COL = { Do: '#ff6b6b', Re: '#ffa94d', Mi: '#ffd43b', Fa: '#69db7c', Sol: '#4dabf7', La: '#b197fc', Si: '#f783ac' };
+const FREQ = { Do: 261.63, Re: 293.66, Mi: 329.63, Fa: 349.23, Sol: 392.0, La: 440.0, Si: 493.88, "Do'": 523.25 };
+const COL = { Do: '#ff6b6b', Re: '#ffa94d', Mi: '#ffd43b', Fa: '#69db7c', Sol: '#4dabf7', La: '#b197fc', Si: '#f783ac', "Do'": '#ffc9c9' };   // ince Do: Do'nun açık tonu
 const GOLD = '#ffd43b', TEXT = '#f1efff', MUTED = '#9d97c7';
 
 // ---------- Kayıt ----------
@@ -187,7 +187,8 @@ function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
 
 // ================= HARİTA =================
 // Her şarkı bir sayfa (bölge); oklarla şarkılar arasında gezilir.
-const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d' };
+const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d',
+  dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff' };
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
 const songOpen = si => si === 0 || songDone(SONGS[si - 1].id);
@@ -922,8 +923,8 @@ function startReward(songId, fresh) {
   });
   let prev = 'C';
   for (let b = 0; !s.harm && b < beat; b += 2) {
-    const e = ev.filter(x => x.beat <= b + 1e-9).pop();
-    let ch = CHORDS[prev].notes.includes(e.n) ? prev : ['C', 'G', 'F'].find(c => CHORDS[c].notes.includes(e.n)) || 'C';
+    const e = ev.filter(x => x.beat <= b + 1e-9).pop(), n = e.n.replace("'", '');   // ince Do = Do
+    let ch = CHORDS[prev].notes.includes(n) ? prev : ['C', 'G', 'F'].find(c => CHORDS[c].notes.includes(n)) || 'C';
     if (b + 2 >= beat) ch = 'C';
     playPad(CHORDS[ch].f, 0.7 + b * spb, 2 * spb + 0.25, 0.045);
     prev = ch;
