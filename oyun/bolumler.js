@@ -131,8 +131,8 @@
   add({ id: 'ab', title: 'Old MacDonald', tempo: 112, order: ['A', 'B', 'A', 'B', 'C', 'D', 'A', 'B'],
     phrases: {
       A: line('Do Do Do Sol, La, La, Sol,:2'),
-      B: line('Mi Mi Re Re Do:2'),
-      C: line('Sol,:0.5 Sol,:0.5 Do Do Do:2 Sol,:0.5 Sol,:0.5 Do Do Do:2'),
+      B: line('Mi Mi Re Re Do:4'),                                   // E-I-E-I-O: son O 4 vuruş
+      C: line('Sol,:0.5 Sol,:0.5 Do Do Do:2 Do Do Do:2'),              // with a moo moo here, moo moo there
       D: line('Do:0.5 Do:0.5 Do Do:0.5 Do:0.5 Do Do:0.5 Do:0.5 Do:0.5 Do:0.5 Do Do'),
     } });
   SONG.ab.phrases.AB = cat(SONG.ab.phrases.A, SONG.ab.phrases.B);
@@ -306,7 +306,7 @@
   //   pickup: ilk güçlü vuruştan önceki ön vuruş · pick: cümleye özel ön vuruş
   //   rebar: ölçü her cümlenin başından yeniden kurulur (verideki esler kısaltıldığı için ızgara kayıyor)
   const METER = {
-    row: { meter: 6 }, morning: { meter: 6, rebar: true }, ab: { rebar: true }, mice: { rebar: true },
+    row: { meter: 6 }, morning: { meter: 6, rebar: true }, ab: { rebar: true, pick: { C: 1 } }, mice: { rebar: true },
     saints: { pickup: 3, rebar: true, pick: { C: 2, D: 2 } }, sus: { pickup: 2 }, auld: { pickup: 1 },
     elise: { meter: 1.5, pickup: 0.5 }, lullaby: { meter: 3, pickup: 1, rebar: true }, grace: { meter: 3, pickup: 1 },
     clem: { meter: 3, pickup: 1, rebar: true }, minuet: { meter: 3 }, spring: { pickup: 1, rebar: true, pick: { B: 0, C: 0 } },
@@ -462,7 +462,7 @@
     // ---- 11. Ali Baba'nın Çiftliği: tekrar eden notalar, sekme, sis ----
     L({ id: 'ab-A', song: 'ab', phrase: 'A', k: 2, title: 'The Farm', intro: ['C C C G, A, A, G,-', 'Low notes: the tune goes down!'],
         gen: { rows: 10, cols: 10, turns: [4, 6], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.85, lead: [2, 7], seed: 1101, tries: 80000 } }),
-    L({ id: 'ab-C', song: 'ab', phrase: 'C', title: 'Moo Moo', intro: ['G, G, C C C-, twice.', 'The path crosses itself.'],
+    L({ id: 'ab-C', song: 'ab', phrase: 'C', title: 'Moo Moo', intro: ['G, G, C C C-  C C C-', 'The path crosses itself.'],
         gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [2, 6], seed: 1102, tries: 150000, pool: 20 } }),
     L({ id: 'ab-D', song: 'ab', phrase: 'D', title: 'Cs Everywhere', intro: ['Twelve C\'s!', 'Think about bouncing and revisiting', 'the same C square.'],
         gen: { hard: true, cross: 0.7, rev: 0.1, minCross: 2, bounce: true, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 7, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 1103, tries: 150000, pool: 20 } }),

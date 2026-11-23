@@ -1156,7 +1156,7 @@ function accompany(s, notes, phr, total, t0, spb) {
 let reward = null;
 function startReward(songId, fresh) {
   scene = 'reward'; silence(); ac(); parts = [];
-  const s = SONG[songId], spb = 60 / s.tempo, t0 = 0.7, ev = [], notes = [], phr = [];
+  const s = SONG[songId], spb = 60 / s.tempo, t0 = 0.7, ev = [], hev = [], notes = [], phr = [];
   let beat = 0;
   s.order.forEach((p, pi) => {
     const b0 = beat;
@@ -1164,22 +1164,24 @@ function startReward(songId, fresh) {
     const h = s.harm && s.harm[p];
     if (h) {                                            // 2. ses (armoni ya da kanon)
       let b2 = b0 + h.delay;
-      h.line.forEach(([n, d]) => { notes.push({ b: b2, d, pc: PC(n), h: true }); playNote(FREQ[n], 0.28, t0 + b2 * spb, d * spb); b2 += d; });
+      h.line.forEach(([n, d]) => { hev.push({ t: t0 + b2 * spb, n, pi }); notes.push({ b: b2, d, pc: PC(n), h: true }); playNote(FREQ[n], 0.28, t0 + b2 * spb, d * spb); b2 += d; });
       beat = Math.max(beat, b2);
     }
     phr.push({ key: p, b0, b1: beat });
   });
   const acc = accompany(s, notes, phr, beat, t0, spb);
-  reward = { start: performance.now(), ev, end: t0 + beat * spb + 1, song: s, fresh, acc };
+  reward = { start: performance.now(), ev, hev: hev.sort((a, b) => a.t - b.t), end: t0 + beat * spb + 1, song: s, fresh, acc };
 }
 function drawReward(now) {
   drawSky(now);
   const t = (now - reward.start) / 1000, s = reward.song, hue = SONG_HUE[s.id] || GOLD;
   text(reward.fresh ? 'Song complete!' : '🎵', W / 2, 110, 30, TEXT, 800);
   text(s.title, W / 2, 146, 20, hue, 800);
-  let cur = -1; reward.ev.forEach((e, i) => { if (t >= e.t) cur = i; });
-  // cümle harfleri
-  const ord = s.order, bw = 46, gx = (W - ord.length * bw) / 2, e0 = reward.ev[Math.max(0, cur)];
+  const at = list => { let c = -1; list.forEach((e, i) => { if (t >= e.t) c = i; }); return c; };
+  const cur = at(reward.ev), curH = at(reward.hev), duo = reward.hev.length > 0;
+  // cümle harfleri: en son başlayan sesin (beyaz ya da altın top) cümlesi
+  const ord = s.order, bw = 46, gx = (W - ord.length * bw) / 2;
+  const e0 = curH >= 0 && (cur < 0 || reward.hev[curH].t > reward.ev[cur].t) ? reward.hev[curH] : reward.ev[Math.max(0, cur)];
   ord.forEach((p, i) => {
     const on = cur >= 0 && e0.pi === i, past = cur >= 0 && i < e0.pi;
     rr(gx + i * bw + 5, 176, bw - 10, 32, 8); ctx.fillStyle = on ? hue : past ? '#3a3360' : '#1d1838'; ctx.fill();
@@ -1189,12 +1191,19 @@ function drawReward(now) {
     reward.lastBurst = cur;
     burst(W / 2 + (Math.random() - 0.5) * 240, 300 + Math.random() * 160, COL[reward.ev[cur].n], 14, 170);
   }
-  if (cur >= 0) {
-    const e = reward.ev[cur], age = t - e.t, k = 1 + Math.max(0, 1 - age * 5) * 0.18;
-    ctx.save(); ctx.shadowColor = COL[e.n]; ctx.shadowBlur = 40;
-    circle(W / 2, 380, 78 * k); ctx.fillStyle = COL[e.n]; ctx.fill(); ctx.restore();
-    text(NN(e.n), W / 2, 394, 38, INK(e.n), 800);
+  if (curH >= 0 && reward.lastBurstH !== curH) {
+    reward.lastBurstH = curH;
+    burst(W / 2 + 80 + (Math.random() - 0.5) * 120, 330 + Math.random() * 120, COL[reward.hev[curH].n], 9, 140);
   }
+  const ball = (e, x, y, r, gold) => {                  // çalan nota dairesi (altın top: altın halka)
+    const age = t - e.t, k = 1 + Math.max(0, 1 - age * 5) * 0.18;
+    ctx.save(); ctx.shadowColor = COL[e.n]; ctx.shadowBlur = 40;
+    circle(x, y, r * k); ctx.fillStyle = COL[e.n]; ctx.fill(); ctx.restore();
+    if (gold) { circle(x, y, r * k + 5); ctx.strokeStyle = GOLD; ctx.lineWidth = 4; ctx.stroke(); }
+    text(NN(e.n), x, y + r * 0.2, r * 0.49, INK(e.n), 800);
+  };
+  if (cur >= 0) ball(reward.ev[cur], duo ? W / 2 - 62 : W / 2, duo ? 370 : 380, duo ? 66 : 78, false);
+  if (curH >= 0) ball(reward.hev[curH], W / 2 + 92, 410, 46, true);
   drawParts(DT);
   // ilerleme
   const k = Math.min(1, t / reward.end);

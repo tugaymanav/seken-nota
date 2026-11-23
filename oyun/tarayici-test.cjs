@@ -149,6 +149,18 @@ async function shot(name) {
     }
   }
 
+  // ---- ödül ekranı gerçek zamanlı: --odul saints,ab → kurulum süresi, ses saati, nota ilerlemesi ----
+  for (const sid of (arg('--odul') || '').split(',').filter(Boolean)) {
+    const r0 = await ev(`(() => { const p0 = performance.now(); startReward('${sid}', false); return { kur: Math.round(performance.now() - p0), ac0: AC.currentTime, state: AC.state, n: reward.ev.length, end: reward.end }; })()`);
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      await sleep(1000);
+      seen.push(await ev(`(() => { const t = (performance.now() - reward.start) / 1000; let cur = -1; reward.ev.forEach((e, i) => { if (t >= e.t) cur = i; }); return { t: +t.toFixed(1), ac: +AC.currentTime.toFixed(1), cur, scene }; })()`));
+    }
+    console.log(`Ödül ${sid}: kurulum ${r0.kur} ms, ${r0.n} nota, ${r0.end.toFixed(1)} sn, ses ${r0.state} · ` + seen.map(x => `${x.t}s→nota ${x.cur} (ses ${x.ac})`).join(', '));
+    await shot(`odul-canli-${sid}`);
+  }
+
   // ---- ekran görüntüleri ----
   if (process.argv.includes('--resim')) {
     const sols = solFile ? JSON.parse(fs.readFileSync(solFile, 'utf8')) : {};

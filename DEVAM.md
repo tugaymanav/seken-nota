@@ -77,6 +77,8 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
   - Aynı gün (6. tur): ödül çalımında ritimden bağımsız "davul" duyuluyordu: eski akor altlığındaki kalın sinüs bas her 2 vuruşta, ölçüye bakmadan vuruyordu (3/4 ve ön vuruşlu şarkılarda kayık). Yerine ölçüye oturan eşlik yazıldı (Enstrümanlar bölümüne bak). Aynı turda bulunan hata: akor tablosunda D, A, Bb, B yoktu; Yankee Doodle, Clementine, Minuet ve Spring ödül çalımında hata veriyordu (artık akorlar addan üretiliyor). Tarayıcı testine ödül çalımı bölümü eklendi: 28 şarkı hatasız, tepe 0.47–0.68, eşlik toplamın RMS olarak 0.20–0.33'ü, akor sırası yazdırılır.
 
+  - Aynı gün (7. tur, kullanıcının bulduğu hatalar): Old MacDonald B'nin son notası (E-I-E-I-O'nun O'su) 2 → 4 vuruş, sonraki cümleye erken geçmesin. C (Moo Moo) 'G, G, C C C- C C C-' oldu (ikinci G, G, kalktı; ab-C haritası yeniden üretildi, 8 nota). When the Saints ödül ekranı: altın topun cevabı sırasında ekran donuk kalıyordu (yalnız melodi izleniyordu); artık iki sesli şarkılarda altın topun notası altın halkalı ikinci dairede gösterilir. Tarayıcı testine `--odul id,id` eklendi (ödül ekranı gerçek zamanlı: kurulum süresi, ses saati, nota ilerlemesi). 102/102 bölüm oyunda 3★, ab-C gerçek zamanlı 3★.
+
 ## Sıradaki adım
 - Ödül eşliğini dinle (Hear the song): ritme oturuyor mu, yüksekliği iyi mi? 3/4 şarkılar (Lullaby, Amazing Grace, Clementine, Greensleeves) ve ön vuruşlular (Auld Lang Syne, Saints, Spring) özellikle. Akor seçimi kulağa yanlış gelen yer olursa `METER`/`chords` ayarlanır.
 - Yeni yankı ayarını dinle: hâlâ fazlaysa ıslak sinyal 0.04'e inebilir, tamamen kuru isteniyorsa yankı hattı kaldırılabilir.
