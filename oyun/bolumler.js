@@ -314,6 +314,103 @@
   };
   for (const [id, m] of Object.entries(METER)) Object.assign(SONG[id], m);
 
+  // ======== ORKESTRA: enstrüman partileri ========
+  // Piyano melodiyi çalar (bugünkü bölümler). Diğer enstrümanlar belli sayıda piyano bölümü bitince açılır;
+  // her biri şarkıda ayrı bir rol çalar. at: açılması için bitirilmesi gereken piyano bölümü sayısı.
+  // oct: çalınırken oktav kaydırma (partiler ızgaranın nota kümesinde yazılır; çello bir oktav aşağıda, flüt yukarıda çalar).
+  const ORCH = [
+    { id: 'piano', name: 'Piano', icon: '🎹' },
+    { id: 'violin', name: 'Violin', icon: '🎻', tag: 'vn', at: 50, oct: 0, role: 'counter-melody' },
+    { id: 'cello', name: 'Cello', icon: '🎻', tag: 'vc', at: 80, oct: -1, role: 'bass line' },
+    { id: 'flute', name: 'Flute', icon: '🎶', tag: 'fl', at: 100, oct: 1, role: 'high voice' },
+  ];
+  // arr: { enstrüman: { cümle: 'nota:süre ...' } }, süreler vuruş; 'r:N' es. Baştaki es = parti cümlenin
+  // başından o kadar sonra girer; aradaki es önceki notanın süresine eklenir. Partinin toplam süresi
+  // cümleninkine eşit olmalı (aşağıda denetlenir). Birleşik cümleler (DD, AB…) tek cümlelerden kurulur.
+  const ARR = {
+    star: {
+      violin: { A: 'Sol:2 Mi:2 Fa:2 Mi:2', B: 'La:2 Sol:2 Fa Sol Mi:2', C: 'Mi:2 Re:2 Do Mi Si,:2' },
+      cello: { A: 'Do:2 Mi:2 Fa:2 Do:2', B: 'Fa:2 Do:2 Sol:2 Do:2', C: 'Do:2 Fa:2 Do:2 Sol,:2' },
+      flute: { A: 'r:2 Mi Fa Fa La Sol:2', B: "Do':2 Sol:2 Si Sol Do':2", C: 'r:2 La:2 Sol:2 Fa:2' },
+    },
+    moon: {
+      violin: { A: 'Mi:2 Sol:2 Sol:2 Fa:2', B: 'Sol Sol Sol Fa Mi:4', C: 'Fa:2 La:2 Do:2 Mi:2', D: 'Si,:2 Re:2 Si,:4' },
+      cello: { A: 'Do:2 Mi:2 Do:2 Sol,:2', B: 'Do:2 Sol,:2 Do Sol, Do:2', C: 'Re:4 La,:4', D: 'Sol,:2 Re:2 Sol,:4' },
+      flute: { A: "r:4 Do':2 Si:2", B: "Do' Si La Si Do':4", C: 'r:2 Fa:2 Mi:4', D: 'Re:2 Do:2 Si,:4' },
+    },
+    lamb: {
+      violin: { A: 'Sol:2 Mi:2 Do Mi Sol:2', B: 'Si,:2 Si,:2 Do:2 Mi:2', C: "Sol:2 Mi:2 Sol:2 Do':2", D: 'Fa:2 Si,:2 Do Mi Sol:2' },
+      cello: { A: 'Do:2 Sol,:2 Do:2 Mi:2', B: 'Sol,:2 Si,:2 Do:2 Mi:2', C: 'Do:2 Mi:2 Do:2 Sol,:2', D: 'Sol,:2 Si,:2 Do:2 Sol,:2' },
+      flute: { A: "r:2 Sol Fa Sol Si Do':2", B: "Si:2 Sol:2 Sol:2 Do':2", C: "Sol:4 Do':2 Sol:2", D: 'Si:2 Sol Fa Mi:4' },
+    },
+    fj: {   // kanon: keman B'de melodinin A'sını, D'de C'sini çalar (Frère Jacques bir round)
+      violin: { A: 'Mi:2 Sol:2 Mi:2 Sol:2', B: 'Do Re Mi Do Do Re Mi Do', C: 'Mi Fa Sol:2', D: 'Sol:0.5 La:0.5 Sol:0.5 Fa:0.5 Mi Do' },
+      cello: { A: 'Do:2 Sol,:2 Do:2 Sol,:2', B: 'Do Re Mi:2 Do Re Mi:2', C: 'Do Sol, Do:2', D: 'Do Sol, Do:2' },
+      flute: { A: 'r:4 Sol Fa Mi:2', B: "Do':2 Si:2 Do':2 Si:2", C: "Do' Si Do':2", D: 'Sol Sol Mi:2' },
+    },
+    ode: {
+      violin: { A: 'Do:2 Mi:2 Re:2 Si,:2', B: 'Mi:2 Sol:2 Sol:2 Si,:2', C: 'Mi:2 Sol:2 Fa:2 Mi:2', D: 'Si,:2 Do:2 Si,:2 Do:2 Si,:2 Sol:2 Mi:2 Re:2' },
+      cello: { A: 'Do:2 Mi:2 Sol,:2 Si,:2', B: 'Do:2 Mi:2 Sol,:2 Si,:2', C: 'Do:2 Mi:2 Sol,:2 Do:2', D: 'Sol,:2 Do:2 Sol,:2 Do:2 Sol,:2 Si,:2 Do:2 Sol,:2' },
+      flute: { A: "Sol:2 Do':2 Si:2 Sol:2", B: 'r:2 Sol Sol Si:2 Si:2', C: "r:2 Sol Sol Si:2 Do':2", D: "Si:4 Do':4 Si:4 Sol:4" },
+    },
+    jb: {
+      violin: { A: 'Do:2 Sol:2 Do:2 Sol:2 Do:2 Mi:2 Sol:4', B: "La:2 Do':2 Sol:2 Sol:2", B2: 'La:2 La:2 Sol:3', C: 'Do:2 Do:2 Si,:2 Fa:2', D: 'r:1 Mi Mi Re Si, Do:4' },
+      cello: { A: 'Do:4 Sol,:4 Do:4 Sol,:2 Do:2', B: 'Fa:2 Fa:2 Do:2 Sol,:2', B2: 'Fa:2 Fa:2 Do:3', C: 'Re:2 La,:2 Sol,:2 Si,:2', D: 'r:1 Sol, Si, Re Sol, Do:4' },
+      flute: { A: "r:8 Sol Do' Mi':2 Sol:4", B: "Do':2 La:2 Sol:2 Do':2", B2: "Do':2 La:2 Sol:3", C: "La:2 Fa:2 Re':2 Si:2", D: "r:1 Si Si Si Sol Do':4" },
+    },
+  };
+  const total = ln => ln.reduce((a, x) => a + x[1], 0);
+  function parsePart(str) {                               // → { delay, line }
+    let delay = 0; const ln = [];
+    for (const x of str.trim().split(/\s+/)) {
+      const [n, d0] = x.split(':'), d = d0 ? +d0 : 1;
+      if (n === 'r') { if (ln.length) ln[ln.length - 1][1] += d; else delay += d; }
+      else ln.push([n, d]);
+    }
+    return { delay, line: ln };
+  }
+  // birleşik cümle anahtarını tek cümlelere böler (nota ve süre eşleşmesiyle): 'DD' → ['D', 'D']
+  function splitKey(s, key) {
+    const ph = s.phrases[key], keys = Object.keys(s.phrases).filter(k => k !== key && s.phrases[k].length < ph.length);
+    const memo = {};
+    const rec = i => {
+      if (i === ph.length) return [];
+      if (i in memo) return memo[i];
+      memo[i] = null;
+      for (const k of keys) {
+        const q = s.phrases[k];
+        if (q.every((x, j) => ph[i + j] && ph[i + j][0] === x[0] && ph[i + j][1] === x[1])) {
+          const rest = rec(i + q.length);
+          if (rest) return (memo[i] = [k, ...rest]);
+        }
+      }
+      return null;
+    };
+    return rec(0);
+  }
+  // bir cümlenin enstrüman partisi (birleşik cümlede parçalar art arda eklenir)
+  function partOf(s, inst, key) {
+    const A = s.arr && s.arr[inst];
+    if (!A) return null;
+    const seq = A[key] ? [key] : splitKey(s, key);
+    if (!seq || !seq.every(k => A[k])) return null;
+    let out = null;
+    for (const k of seq) {
+      const p = parsePart(A[k]);
+      if (!out) out = { delay: p.delay, line: p.line.map(x => [...x]) };
+      else { out.line[out.line.length - 1][1] += p.delay; out.line.push(...p.line.map(x => [...x])); }
+    }
+    return out;
+  }
+  for (const [id, a] of Object.entries(ARR)) {
+    const s = SONG[id]; s.arr = a;
+    for (const [inst, ps] of Object.entries(a)) for (const [k, str] of Object.entries(ps)) {
+      const p = parsePart(str), want = total(s.phrases[k] || []), got = p.delay + total(p.line);
+      if (!s.phrases[k]) throw new Error(`${id} ${inst}: cümle ${k} yok`);
+      if (Math.abs(want - got) > 1e-9) throw new Error(`${id} ${inst} ${k}: parti ${got} vuruş, cümle ${want}`);
+    }
+  }
+
   // Bölüm kurucu: notalar/vuruşlar şarkı cümlesinden.
   // k = bir vuruş kaç kare: cümlede yarım vuruş varsa en az 2. İleri bölümlerde k = 2 ile notalar
   // arasında boş kareler açılır, yol ızgaraya yayılır (top da o oranda hızlı gider: tempo × k).
@@ -331,6 +428,7 @@
     lv.beats = ph.slice(0, -1).map(x => x[1] * k);
     const h = o.solo ? null : o.harm || (s.harm && s.harm[o.phrase]);   // o.harm: yalnızca bu bölüme ait 2. ses; solo: tek top
     if (h) {                                              // iki top: parts[0] melodi, parts[1] 2. ses
+      lv.h2 = h;
       lv.parts = [
         { notes: lv.notes, beats: lv.beats, delay: 0 },
         { notes: h.line.map(x => x[0]), beats: h.line.slice(0, -1).map(x => x[1] * k), delay: h.delay * k },
@@ -663,9 +761,51 @@
         gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2803, tries: 200000, pool: 15 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
-  const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];
+  const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1]; v1.noArr = true;
 
-  const api = { LEVELS, SONGS, SONG };
+  // ---- Enstrüman bölümleri: her piyano bölümünün cümlesi için, düzenlemede o enstrümanın partisi
+  // (en az 3 nota) varsa bir bölüm kurulur. Kimlik <piyano-id>~vn / ~vc / ~fl. Top partiyi çalar,
+  // piyano melodisi (ve varsa 2. ses) eşlik olarak kendiliğinden çalar. (şarkı, cümle, enstrüman) başına tek bölüm.
+  // Tarif piyano bölümünden türetilir (yeni seed, tek top); elle çizilmiş bölümler için varsayılan tarif.
+  const DEFAULT_GEN = { rows: 7, cols: 7, turns: [3, 4], par: 3, decoys: 4, walls: 1, spread: 0.7, lead: [1, 4], seed: 100 };
+  const INST_LEVELS = [];
+  ORCH.slice(1).forEach((o, oi) => {
+    const seen = new Set();
+    let first = true;
+    for (const base of LEVELS) {
+      const s = SONG[base.song];
+      if (base.noArr || !s.arr || seen.has(base.song + '|' + base.phrase)) continue;
+      const p = partOf(s, o.id, base.phrase);
+      if (!p || p.line.length < 3) continue;
+      seen.add(base.song + '|' + base.phrase);
+      const need = p.line.every(x => Number.isInteger(x[1])) ? 1 : p.line.every(x => Number.isInteger(x[1] * 2)) ? 2 : 4;
+      let k = Math.max(base.k || 1, need);
+      while (p.line.slice(0, -1).reduce((a, x) => a + x[1], 0) * k < 4) k *= 2;   // çok kısa yol: top hızlanır, yol uzar
+      const { minShare, turnsEach, m4, quick, ...g } = base.gen || DEFAULT_GEN;
+      if (base.parts && !g.hard) delete g.cross;          // iki toplu tarif tek topa uyarlanır
+      g.seed = g.seed * 10 + oi + 1;
+      const id = `${base.id}~${o.tag}`, h = base.h2;
+      const lv = {
+        id, song: base.song, phrase: base.phrase, inst: o.id, base: base.id, title: base.title,
+        rhythm: true, bpm: false, mirrorSet: MIRROR_SET, k, fast: k > 1, fog: base.fog,
+        tempo: s.tempo * k, notes: p.line.map(x => x[0]), durs: p.line.map(x => x[1] * (s.unit || 1)),
+        beats: p.line.slice(0, -1).map(x => x[1] * k),
+        delay: p.delay,                                    // parti cümlenin başından kaç vuruş sonra girer
+        acc: [{ line: s.phrases[base.phrase], delay: 0 }].concat(h ? [{ line: h.line, delay: h.delay }] : []),   // eşlik (vuruş)
+        gen: { m4: true, quick: true, ...g },
+        isNew: first,
+        intro: first
+          ? [`New: the ${o.name.toLowerCase()} joins in!`, 'The piano plays the tune by itself;', `your ball plays the ${o.role}.`, p.delay ? `Wait ${p.delay} beats, then come in.` : 'You start together with the tune.']
+          : [`${o.name}: the ${o.role}.`, p.delay ? `The ${o.name.toLowerCase()} comes in after ${p.delay} beats.` : 'You start together with the tune.'],
+      };
+      const m = MAPS[id];
+      if (m) { lv.map = m.map; lv.mirrors = m.mirrors; lv.par = m.par; }
+      INST_LEVELS.push(lv); first = false;
+    }
+  });
+  LEVELS.push(...INST_LEVELS);
+
+  const api = { LEVELS, SONGS, SONG, ORCH, partOf, splitKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else { root.SN_LEVELS = LEVELS; root.SN_SONGS = SONGS; root.SN_SONG = SONG; }
+  else { root.SN_LEVELS = LEVELS; root.SN_SONGS = SONGS; root.SN_SONG = SONG; root.SN_ORCH = ORCH; root.SN_PART = partOf; root.SN_SPLIT = splitKey; }
 })(this);

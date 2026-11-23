@@ -30,9 +30,37 @@ const GOLD = '#ffd43b', TEXT = '#f1efff', MUTED = '#9d97c7';
 const KEY = 'sekenNota.dilim.v1';
 let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {} }; })();
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
-// açık: öncekini bitirdiysen, ya da bu ya da sonraki bir bölümü bitirdiysen (araya yeni bölüm eklenince ilerleme kilitlenmesin)
-const unlocked = i => i === 0 || !!save.best[LEVELS[i - 1].id] || LEVELS.slice(i).some(l => save.best[l.id]);
-const totalStars = () => LEVELS.reduce((a, l) => a + (save.best[l.id] ? save.best[l.id].stars : 0), 0);
+// ---------- Orkestra: piyano bölümleri ana yol; enstrüman bölümleri (l.inst) ayrı sekmelerde ----------
+const ORCH = window.SN_ORCH, PART = window.SN_PART, SPLIT = window.SN_SPLIT;
+const OPEN_ALL = /[?&#]acik\b/.test(location.search + location.hash);   // test: ?acik → tüm enstrümanlar ve partiler açık
+const PIANO = LEVELS.filter(l => !l.inst);
+const orch = id => ORCH.find(o => o.id === id);
+const pianoDone = () => PIANO.filter(l => save.best[l.id]).length;
+const instOpen = id => id === 'piano' || OPEN_ALL || pianoDone() >= orch(id).at;
+const tabOf = l => l.inst || 'piano';
+const tabLevels = inst => LEVELS.map((l, i) => ({ l, i })).filter(x => tabOf(x.l) === inst);
+// açık: öncekini bitirdiysen, ya da bu ya da sonraki bir bölümü bitirdiysen (araya yeni bölüm eklenince ilerleme kilitlenmesin).
+// Enstrüman bölümü: enstrüman açık ve piyano karşılığı bitmiş.
+function unlocked(i) {
+  const l = LEVELS[i];
+  if (l.inst) return instOpen(l.inst) && (OPEN_ALL || !!save.best[l.base]);
+  const p = PIANO.indexOf(l);
+  return p === 0 || !!save.best[PIANO[p - 1].id] || PIANO.slice(p).some(x => save.best[x.id]);
+}
+const totalStars = (inst = 'piano') => tabLevels(inst).reduce((a, x) => a + (save.best[x.l.id] ? save.best[x.l.id].stars : 0), 0);
+function levelLabel(i) {                                    // "Level 12" ya da "🎻 Violin 3"
+  const l = LEVELS[i];
+  if (!l.inst) return `Level ${PIANO.indexOf(l) + 1}`;
+  const o = orch(l.inst);
+  return `${o.icon} ${o.name} ${tabLevels(l.inst).findIndex(x => x.i === i) + 1}`;
+}
+function nextLevel(i) {                                     // kazanınca "Next": aynı sekmede sıradaki açık bölüm
+  const l = LEVELS[i];
+  if (!l.inst) { const p = PIANO.indexOf(l); return p + 1 < PIANO.length ? LEVELS.indexOf(PIANO[p + 1]) : -1; }
+  const t = tabLevels(l.inst), k = t.findIndex(x => x.i === i);
+  const n = t.slice(k + 1).find(x => unlocked(x.i) && !save.best[x.l.id]) || t.slice(k + 1).find(x => unlocked(x.i));
+  return n ? n.i : -1;
+}
 
 // ---------- Ses ----------
 let AC = null, master = null;
@@ -68,13 +96,15 @@ const INSTRUMENTS = [
   { id: 'guitar', name: 'Guitar', icon: '🎸' },
   { id: 'harp', name: 'Harp', icon: '✨' },
   { id: 'violin', name: 'Violin', icon: '🎻' },
+  { id: 'cello', name: 'Cello', icon: '🎻' },
   { id: 'flute', name: 'Flute', icon: '🌬️' },
   { id: 'trumpet', name: 'Trumpet', icon: '🎺' },
   { id: 'organ', name: 'Organ', icon: '⛪' },
   { id: 'marimba', name: 'Marimba', icon: '🥢' },
   { id: 'chip', name: '8-bit', icon: '👾' },
 ];
-const instrument = () => INSTRUMENTS.find(x => x.id === save.instrument) || INSTRUMENTS[0];
+// Enstrüman artık seçilmez, partinin rolünden gelir: piyano bölümleri piyano, enstrüman bölümleri kendi sesi.
+const instFreq = (n, inst) => FREQ[n] * Math.pow(2, (inst && orch(inst) && orch(inst).oct) || 0);   // çello −1, flüt +1 oktav
 // zarf: 0'dan vol'e attack'te çıkar, sustain'e iner, rel ile söner; dönen gain'e kaynak bağlanır
 function env(a, t, vol, attack, hold, rel, sustain = 1) {
   const g = a.createGain(); g.connect(master); voices.push(g);
@@ -155,6 +185,14 @@ const SYNTH = {
     lp.connect(pk); pk.connect(env(a, t, vol * 0.42, 0.09, hold, 0.25, 0.8));
     [-6, 6].forEach(dt => vibrato(a, osc(a, 'sawtooth', f, t, end, lp, dt), f, t, end, 5.6, 0.007, 0.25));
   },
+  cello(a, f, vol, t, dur) {                                 // çello: koyu testere dişi, yavaş yay girişi, gövde rezonansı
+    const hold = Math.max(0.15, dur - 0.1), end = t + 0.14 + hold + 0.45;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(2400, f * 6); lp.Q.value = 1.4;
+    const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 520; pk.gain.value = 5; pk.Q.value = 1;
+    lp.connect(pk); pk.connect(env(a, t, vol * 0.5, 0.13, hold, 0.38, 0.85));
+    [-5, 5].forEach(dt => vibrato(a, osc(a, 'sawtooth', f, t, end, lp, dt), f, t, end, 5, 0.006, 0.3));
+    osc(a, 'sine', f, t, end, env(a, t, vol * 0.22, 0.1, hold, 0.32, 0.9));
+  },
   flute(a, f, vol, t, dur) {                                 // flüt: sinüs + nefes
     const hold = Math.max(0.1, dur - 0.08), end = t + 0.06 + hold + 0.2;
     const g = env(a, t, vol * 0.6, 0.06, hold, 0.15, 0.85);
@@ -191,9 +229,9 @@ const SYNTH = {
 };
 // tüm nota çalımları buradan geçer; dur = notanın süresi (sn)
 // ses düzeyi dengesi: tarayici-test.cjs'teki RMS ölçümüne göre (müzik kutusu = 1)
-const LOUD = { box: 1, piano: 0.6, guitar: 1.8, harp: 1.8, violin: 1.15, flute: 0.8, trumpet: 1.7, organ: 1, marimba: 1.3, chip: 2.2 };
+const LOUD = { box: 1, piano: 0.6, guitar: 1.8, harp: 1.8, violin: 1.15, cello: 1.2, flute: 0.8, trumpet: 1.7, organ: 1, marimba: 1.3, chip: 2.2 };
 function playNote(f, vol = 0.42, when = 0, dur = 0.45, inst) {
-  const a = ac(), t = a.currentTime + Math.max(0, when), id = inst || instrument().id;
+  const a = ac(), t = a.currentTime + Math.max(0, when), id = inst || 'piano';
   SYNTH[id](a, f, vol * LOUD[id], t, Math.min(1.6, dur));
 }
 const playShatter = when => { [2600, 3400, 4100, 5300].forEach((f, i) => tone('square', f, 0.03, 0.001, 0.12 + i * 0.03, when + i * 0.018)); tone('sawtooth', 90, 0.1, 0.005, 0.2, when); };
@@ -326,20 +364,28 @@ function drawTitle(now) {
   bigButton(-110, -32, 220, 64, 'Play', GOLD);
   ctx.restore();
   region(W / 2 - 110, 558, 220, 64, () => { ac(); playPop(); go(() => { mapSong = currentSong(); scene = 'map'; }); });
-  // enstrüman seçici: ‹ ad › , dokununca değişir ve kısa bir arpej çalar
-  const ins = instrument();
-  rr(W / 2 - 120, 650, 240, 46, 23); ctx.fillStyle = '#ffffff12'; ctx.fill();
-  text('‹', W / 2 - 98, 681, 24, MUTED, 700); text('›', W / 2 + 98, 681, 24, MUTED, 700);
-  text(`${ins.icon} ${ins.name}`, W / 2, 680, 17, TEXT, 700);
-  text('sound', W / 2, 716, 11, '#6f69a0', 600);
-  region(W / 2 - 120, 650, 80, 46, () => cycleInstrument(-1));
-  region(W / 2 - 40, 650, 160, 46, () => cycleInstrument(1));
-  text(`${SONGS.length} songs · ${LEVELS.length} levels · prototype`, W / 2, H - 28, 12, '#5d5788', 500);
+  // orkestra: açılan enstrümanlar (kilitliler eşikle); dokununca o enstrümanın kısa arpeji
+  const n = pianoDone(), ow = 88, ox0 = W / 2 - (ORCH.length * ow) / 2;
+  ORCH.forEach((o, k) => {
+    const open = instOpen(o.id), x = ox0 + k * ow + ow / 2;
+    rr(x - 38, 646, 76, 58, 16); ctx.fillStyle = open ? '#ffffff16' : '#ffffff08'; ctx.fill();
+    ctx.globalAlpha = open ? 1 : 0.35; instIcon(o, x, 674, 22); ctx.globalAlpha = 1;
+    text(open ? o.name : `🔒 ${o.at}`, x, 696, 11, open ? TEXT : '#6f69a0', 700);
+    region(x - 38, 646, 76, 58, () => open ? sampleInst(o.id) : showTitleTip(`${o.name}: finish ${o.at} piano levels (${n} so far)`));
+  });
+  if (titleTip && now - titleTip.at < 2200) text(titleTip.msg, W / 2, 730, 12, '#ffd8a8', 600);
+  text(`${SONGS.length} songs · ${PIANO.length} levels + ${LEVELS.length - PIANO.length} orchestra`, W / 2, H - 28, 12, '#5d5788', 500);
 }
-function cycleInstrument(d) {
-  const i = INSTRUMENTS.indexOf(instrument()), n = INSTRUMENTS[(i + d + INSTRUMENTS.length) % INSTRUMENTS.length];
-  save.instrument = n.id; persist(); silence();
-  ['Do', 'Mi', 'Sol', "Do'"].forEach((x, k) => playNote(FREQ[x], 0.38, 0.03 + k * 0.16, k === 3 ? 0.6 : 0.16));
+let titleTip = null;
+const showTitleTip = msg => { titleTip = { msg, at: performance.now() }; playClick(); };
+function sampleInst(id) {
+  silence();
+  ['Do', 'Mi', 'Sol', "Do'"].forEach((x, k) => playNote(instFreq(x, id), 0.38, 0.03 + k * 0.16, k === 3 ? 0.6 : 0.16, id));
+}
+// enstrüman simgesi: çello, kemanın büyük ve dik çizilmiş hâli
+function instIcon(o, x, y, size) {
+  if (o.id === 'cello') { ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6); text(o.icon, 0, size * 0.35, size * 1.15, TEXT, 500); ctx.restore(); }
+  else text(o.icon, x, y + size * 0.35, size, TEXT, 500);
 }
 function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
   rr(x, y + 5, w, h, h / 2); ctx.fillStyle = shade(col, -0.45); ctx.fill();
@@ -352,16 +398,20 @@ function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
 // Her şarkı bir sayfa (bölge); oklarla şarkılar arasında gezilir.
 const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d',
   dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066', elise: '#99e9f2', mk: '#ff922b' };
-const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
-const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
+const songLevels = (id, inst = 'piano') => tabLevels(inst).filter(x => x.l.song === id);
+const songDone = (id, inst = 'piano') => { const s = songLevels(id, inst); return s.length > 0 && s.every(x => save.best[x.l.id]); };
 const songOpen = si => si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
-let mapSong = 0, mapSlide = 0;
-function currentSong() {                                   // ilk bitmemiş şarkı
+let mapSong = 0, mapSlide = 0, mapTab = 'piano';
+function currentSong(inst = 'piano') {                     // ilk bitmemiş şarkı (sekmede bölümü olanlardan)
+  if (inst !== 'piano') {
+    const i = SONGS.findIndex(s => songLevels(s.id, inst).some(x => unlocked(x.i) && !save.best[x.l.id]));
+    return i >= 0 ? i : Math.max(0, SONGS.findIndex(s => songLevels(s.id, inst).length));
+  }
   const i = SONGS.findIndex(s => !songDone(s.id));
   return i < 0 ? SONGS.length - 1 : i;
 }
 function nodePos(k, n) {                                   // aşağıdan yukarı zikzak
-  const y = 640 - k * (n > 1 ? 440 / (n - 1) : 0);
+  const y = 640 - k * (n > 1 ? 420 / (n - 1) : 0);
   const x = n === 1 ? W / 2 : [210, 120, 290, 150, 270][k % 5];
   return [x, y];
 }
@@ -373,22 +423,23 @@ function drawMap(now) {
   g.addColorStop(0, hue + '22'); g.addColorStop(1, hue + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(mapSlide * 60, 0); ctx.globalAlpha = 1 - Math.abs(mapSlide);
   mapSlide *= 0.8; if (Math.abs(mapSlide) < 0.01) mapSlide = 0;
-  text(s.title, W / 2, 112, 28, TEXT, 800);
-  text(`Song ${mapSong + 1}/${SONGS.length}`, W / 2, 138, 14, hue, 700);
-  const lvls = songLevels(s.id), n = lvls.length;
+  text(s.title, W / 2, 132, 28, TEXT, 800);
+  text(`Song ${mapSong + 1}/${SONGS.length}`, W / 2, 156, 14, hue, 700);
+  const tabOpen = instOpen(mapTab), lvls = tabOpen ? songLevels(s.id, mapTab) : [], n = lvls.length;
   const pts = lvls.map((_, k) => nodePos(k, n));
   ctx.save(); ctx.setLineDash([2, 10]); ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff30';
   ctx.beginPath(); pts.forEach(([x, y], i) => {
     if (!i) ctx.moveTo(x, y); else { const [px, py] = pts[i - 1]; ctx.bezierCurveTo(px, py - 60, x, y + 60, x, y); }
   }); ctx.stroke(); ctx.restore();
-  const cur = LEVELS.findIndex((l, i) => unlocked(i) && !save.best[l.id]);
+  const curL = tabLevels(mapTab).find(x => unlocked(x.i) && !save.best[x.l.id]), cur = curL ? curL.i : -1;
+  const tabNo = mapTab === 'piano' ? null : Object.fromEntries(tabLevels(mapTab).map((x, k) => [x.i, k + 1]));
   lvls.forEach(({ l, i }, k) => {
     const [x, y] = pts[k], op = unlocked(i), best = save.best[l.id];
     const bob = i === cur ? Math.sin(t * 3) * 4 : 0, r = 32;
     if (i === cur) { circle(x, y + bob, r + 10 + Math.sin(t * 3) * 3); ctx.fillStyle = '#ffd43b22'; ctx.fill(); }
     circle(x, y + 6 + bob, r); ctx.fillStyle = op ? shade(best ? GOLD : hue, -0.5) : '#1d1838'; ctx.fill();
     circle(x, y + bob, r); ctx.fillStyle = op ? (best ? GOLD : hue) : '#2a2450'; ctx.fill();
-    if (op) text(String(i + 1), x, y + bob + 10, 26, '#1b1530', 800);
+    if (op) text(String(tabNo ? tabNo[i] : i + 1), x, y + bob + 10, 26, '#1b1530', 800);
     else text('🔒', x, y + 8, 20, '#fff', 500);
     text(l.title, x, y + r + (best ? 40 : 22), 12, op ? '#cfc9f2' : '#4d4778', 600);
     if (best) for (let q = 0; q < 3; q++) star(x - 20 + q * 20, y + r + 16, 8, q < best.stars ? (best.assisted ? '#8d88ad' : GOLD) : '#3a3360');
@@ -396,11 +447,15 @@ function drawMap(now) {
     if (op && !fade) region(x - r, y - r, r * 2, r * 2, () => { playPop(); go(() => startLevel(i)); });
     if (i === cur) text('▼', x, y - 48 + Math.sin(t * 4) * 5, 20, GOLD, 800);
   });
-  if (!open) {
+  const card = (a, b) => {
     rr(50, 330, W - 100, 90, 20); ctx.fillStyle = '#0c0a1ee0'; ctx.fill();
-    text('🔒 Locked', W / 2, 365, 20, TEXT, 800);
-    text(`Finish "${SONGS[mapSong - 1].title}" first`, W / 2, 395, 14, MUTED, 600);
-  }
+    text(a, W / 2, 365, 20, TEXT, 800); text(b, W / 2, 395, 14, MUTED, 600);
+  };
+  const o = orch(mapTab);
+  if (!tabOpen) card(`🔒 ${o.name}`, `Opens after ${o.at} piano levels · you have ${pianoDone()}`);
+  else if (!n) card(`No ${o.name.toLowerCase()} part yet`, 'This song has no arrangement for it yet');
+  else if (!open && mapTab === 'piano') card('🔒 Locked', `Finish "${SONGS[mapSong - 1].title}" first`);
+  else if (mapTab !== 'piano' && !lvls.some(x => unlocked(x.i))) card(`🔒 ${s.title}`, 'Finish its piano levels first');
   ctx.restore();
   // şarkı bitince tamamını dinle
   if (songDone(s.id)) {
@@ -410,17 +465,30 @@ function drawMap(now) {
   }
   // üst çubuk
   roundIcon(36, 39, 18, '‹', () => go(() => { scene = 'title'; }));
-  roundIcon(80, 39, 18, instrument().icon, () => cycleInstrument(1));     // enstrüman: dokun → sıradaki
-  rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = '#ffffff12'; ctx.fill();
-  star(W - 84, 39, 10, GOLD); text(`${totalStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700);
+  const tl = tabLevels(mapTab).length;
+  rr(W - 112, 22, 94, 34, 17); ctx.fillStyle = '#ffffff12'; ctx.fill();
+  star(W - 92, 39, 10, GOLD); text(`${totalStars(mapTab)}/${tl * 3}`, W - 58, 45, 14, TEXT, 700);
+  // enstrüman sekmeleri: Piyano / Keman / Çello / Flüt; kilitlide kilit ve eşik
+  const tw = (W - 32) / ORCH.length;
+  ORCH.forEach((o, k) => {
+    const x = 16 + k * tw, on = o.id === mapTab, op = instOpen(o.id);
+    rr(x + 3, 70, tw - 6, 36, 18); ctx.fillStyle = on ? hue : op ? '#ffffff14' : '#ffffff08'; ctx.fill();
+    ctx.globalAlpha = op ? 1 : 0.4; instIcon(o, x + 24, 88, 15); ctx.globalAlpha = 1;
+    text(op ? o.name : `🔒 ${o.at}`, x + 40, 93, 12, on ? '#1b1530' : op ? TEXT : '#6f69a0', 700, 'left');
+    region(x + 3, 70, tw - 6, 36, () => {
+      if (o.id === mapTab) return;
+      playClick(); mapTab = o.id; mapSlide = 0.6;
+      if (instOpen(o.id) && !songLevels(SONGS[mapSong].id, o.id).length) mapSong = currentSong(o.id);
+    });
+  });
   // şarkılar arası oklar + noktalar
   if (mapSong > 0) roundIcon(34, 420, 22, '‹', () => { mapSong--; mapSlide = -1; playClick(); });
   if (mapSong < SONGS.length - 1) roundIcon(W - 34, 420, 22, '›', () => { mapSong++; mapSlide = 1; playClick(); });
   // şarkı noktaları: çok şarkı varsa aralık sıkışır (ekrandan taşmasın)
   const gap = Math.min(16, (W - 60) / SONGS.length);
   SONGS.forEach((so, k) => {
-    circle(W / 2 + (k - (SONGS.length - 1) / 2) * gap, 160, k === mapSong ? 4.5 : Math.min(3.5, gap * 0.25));
-    ctx.fillStyle = k === mapSong ? hue : songDone(so.id) ? GOLD : '#4d4778'; ctx.fill();
+    circle(W / 2 + (k - (SONGS.length - 1) / 2) * gap, 176, k === mapSong ? 4.5 : Math.min(3.5, gap * 0.25));
+    ctx.fillStyle = k === mapSong ? hue : songDone(so.id, mapTab) ? GOLD : mapTab !== 'piano' && !songLevels(so.id, mapTab).length ? '#2a2450' : '#4d4778'; ctx.fill();
   });
 }
 function roundIcon(x, y, r, label, fn, col = '#ffffff18') {
@@ -463,19 +531,30 @@ function startLevel(i) {
   intro = save.best[LV.id] ? null : { at: performance.now() };   // ilk girişte tanıtım kartı
   if (!intro) setTimeout(playTarget, 350);
 }
-const toMap = () => { mapSong = Math.max(0, SONGS.findIndex(x => x.id === LV.song)); scene = 'map'; };
+const toMap = () => { mapSong = Math.max(0, SONGS.findIndex(x => x.id === LV.song)); mapTab = tabOf(LV); scene = 'map'; };
 const cx = c => ox + (c + 0.5) * cs, cy = r => oy + (r + 0.5) * cs;
 
+// ---- Enstrüman bölümü: piyano melodisi (ve varsa 2. ses) eşlik olarak çalar. Zamanlar adım cinsinden (vuruş × k).
+const lastDur = lv => (lv.durs ? lv.durs[lv.durs.length - 1] / (SONG[lv.song].unit || 1) * lv.k : 2);   // son notanın süresi (adım)
+const accLen = lv => Math.max(...lv.acc.map(p => (p.delay + p.line.reduce((a, x) => a + x[1], 0)) * lv.k));
+function playAcc(lv, t0, spb) {                            // t0: cümlenin başı (sn, AC saatine göre gecikme)
+  lv.acc.forEach((p, j) => {
+    let b = p.delay * lv.k;
+    p.line.forEach(([n, d]) => { playNote(FREQ[n], j ? 0.15 : 0.24, t0 + b * spb, d * lv.k * spb, 'piano'); b += d * lv.k; });
+  });
+}
 function playTarget() {
   if (mode === 'play') return;
   silence(); ac();
-  const spb = 60 / LV.tempo, parts = LV.parts || [{ notes: LV.notes, beats: LV.beats, delay: 0 }];
+  const spb = 60 / LV.tempo, parts = LV.parts || [{ notes: LV.notes, beats: LV.beats, delay: (LV.delay || 0) * LV.k }];
+  const inst = LV.inst || 'piano', t0 = 0.05;
   const times = parts.map(() => []); let end = 0;
   parts.forEach((p, b) => {
-    let t = 0.05 + p.delay * spb;
-    p.notes.forEach((n, i) => { times[b].push(t); playNote(FREQ[n], b ? 0.3 : 0.42, t, (p.beats[i] || 2) * spb); t += (p.beats[i] || 1) * spb; });
+    let t = t0 + p.delay * spb;
+    p.notes.forEach((n, i) => { times[b].push(t); playNote(instFreq(n, LV.inst), b ? 0.3 : 0.42, t, (p.beats[i] || lastDur(LV)) * spb, inst); t += (p.beats[i] || 1) * spb; });
     end = Math.max(end, t);
   });
+  if (LV.acc) { playAcc(LV, t0, spb); end = Math.max(end, t0 + accLen(LV) * spb); }
   listen = { start: performance.now(), times: times[0], times2: times[1] || [], end };
 }
 
@@ -508,19 +587,30 @@ function startRun() {
     const want = resAll.map((r, b) => first[0] + LV.parts[b].delay - first[b]);
     const mn = Math.min(...want); off = want.map(x => x - mn);
   }
+  // enstrüman bölümü: topun ilk notası cümlenin başından delay × k adım sonra düşmeli; gerekirse top geç kalkar
+  let accAt = null;
+  if (LV.acc) {
+    const h0 = res.hits.length ? res.hits[0].t : 0, d = LV.delay * LV.k;
+    off = [Math.max(0, d - h0)];
+    accAt = off[0] + h0 - d;                              // cümlenin başı (adım, topun kalkışından)
+    playAcc(LV, lead + accAt * SPB, SPB);
+  }
+  const inst = LV.inst || 'piano';
   resAll.forEach((r, b) => r.steps.forEach(s => {
     const when = lead + (off[b] + s.t) * SPB;
-    if (s.hit !== undefined) { const h = r.hits[s.hit], nb = (VS[b] ? VS[b].lv : LV).beats[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when, (nb || 2) * SPB); if (!h.ok) playBuzz(when); }
+    if (s.hit !== undefined) { const h = r.hits[s.hit], nb = (VS[b] ? VS[b].lv : LV).beats[s.hit]; playNote(instFreq(h.note, LV.inst), b ? 0.3 : 0.42, when, (nb || lastDur(LV)) * SPB, inst); if (!h.ok) playBuzz(when); }
     if (s.broken) playShatter(when);
     if (s.bounce) playKnock(when - SPB / 2 + 0.02);
     else if (s.turn && s.hit === undefined) playClick(when);
   }));
-  const endSteps = Math.max(...resAll.map((r, b) => off[b] - off[0] + r.steps.length - 1));
+  let endSteps = Math.max(...resAll.map((r, b) => off[b] - off[0] + r.steps.length - 1));
+  if (accAt !== null && res.outcome === 'ok') endSteps = Math.max(endSteps, accAt + accLen(LV) - off[0]);
   run = { res, resAll, off, spb: SPB, start: performance.now() + (lead + off[0] * SPB) * 1000, end: endSteps * SPB + 0.5, last: -1, last2: -1 };
   mode = 'play'; flashes = {};
 }
 function finishRun() {
   let res = run.res, lvv = LV; const resAll = run.resAll; mode = 'edit'; run = null;
+  if (LV.acc && res.outcome !== 'ok') silence();          // başarısız denemede eşlik de susar
   if (resAll.length > 1) {
     const bad = resAll.findIndex(r => r.outcome !== 'ok');
     if (bad >= 0) { showBanner(`${ballName(bad)}: ${failText(resAll[bad], VS[bad].lv)}`, '#ff8787', 2.6); return; }
@@ -537,13 +627,13 @@ function finishRun() {
     const q = q0, u = used();
     // sisli bölüm: yıldızlar bu girişteki deneme sayısından; ilk çözümün deneme sayısı ayrıca saklanır (sıralama için)
     const assisted = !!save.assisted[LV.id];
-    const wasDone = songDone(LV.song), old = save.best[LV.id], first = !old;
+    const wasDone = songDone(LV.song, tabOf(LV)), old = save.best[LV.id], first = !old;
     const st = LV.fog ? [true, tries <= 3, tries === 1] : [true, !LV.rhythm || q.ok, u <= LV.par];
     if (LV.fog && first && !assisted) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
     const stars = st.filter(Boolean).length;
     if (!old || stars > old.stars || (old.assisted && !assisted)) { save.best[LV.id] = { stars, fog: !!LV.fog, assisted }; }
     persist();
-    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0 };
+    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song, tabOf(LV)), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0 };
     // kazanma fanfarı
     const a = 0.0;
     ['Do', 'Mi', 'Sol'].forEach((n, i) => playNote(FREQ[n] * 2, 0.22, a + i * 0.08));
@@ -641,7 +731,7 @@ function drawGame(now, dt) {
   // ---- üst çubuk ----
   roundIcon(34, 38, 18, '‹', () => { silence(); go(toMap); });
   text(LV.title, W / 2, 36, 20, TEXT, 800);
-  text(`${SONG[LV.song].title} · Level ${li + 1}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
+  text(`${SONG[LV.song].title} · ${levelLabel(li)}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
   // ayna sayacı
   const left = LV.mirrors - used();
   rr(W - 70, 22, 54, 34, 17); ctx.fillStyle = '#ffffff14'; ctx.fill();
@@ -1019,7 +1109,7 @@ function drawIntro(now) {
   ctx.save(); ctx.globalAlpha = Math.min(1, (now - intro.at) / 250);
   rr(x, y + 6, w, h, 26); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
-  text(`${SONG[LV.song].title} · Level ${li + 1}`, W / 2, y + 44, 15, MUTED, 600);
+  text(`${SONG[LV.song].title} · ${levelLabel(li)}`, W / 2, y + 44, 15, MUTED, 600);
   text(LV.title, W / 2, y + 80, 30, TEXT, 800);
   // notalar
   if (duet()) drawIntroDuet(y); else {
@@ -1073,7 +1163,7 @@ function drawWin(now) {
   if (tip) text(tip, W / 2, y + 312, 13, '#ffd8a8', 600);
   drawParts(DT);
   // düğmeler
-  const songEnd = win.songJustDone, last = li === LEVELS.length - 1;
+  const songEnd = win.songJustDone, nxt = nextLevel(li), last = nxt < 0;
   const by = y + h - 84;
   rr(x + 24, by + 4, 120, 56, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x + 24, by, 120, 56, 28); ctx.fillStyle = '#3a3270'; ctx.fill();
@@ -1083,9 +1173,9 @@ function drawWin(now) {
   region(x + 24, by, 120, 56, () => { playClick(); win = null; });
   region(x + 156, by, w - 180, 56, () => {
     playPop(); silence();
-    if (songEnd) go(() => startReward(LV.song, true));
+    if (songEnd) go(() => startReward(LV.song, !LV.inst));
     else if (last) go(toMap);
-    else go(() => startLevel(li + 1));
+    else go(() => startLevel(nxt));
   });
 }
 
@@ -1107,7 +1197,7 @@ function swell(f, vol, when, dur) {                       // yumuşak girip tutu
   o.start(t); o.stop(t + dur + 0.4); voices.push(g);
 }
 const STABS = { 4: [1, 3], 3: [1, 2], 6: [1, 2, 4, 5], 2: [1], 1.5: [0.5, 1] };   // ölçü içinde akor vuruşları
-function accompany(s, notes, phr, total, t0, spb) {
+function accompany(s, notes, phr, total, t0, spb, celloSpans = []) {   // celloSpans: çellonun çaldığı [b0, b1] aralıkları (orada sentez bas susar)
   const m = s.meter || 4, hu = m === 4 ? 2 : m === 6 ? 3 : m, E = 1e-6;
   let downs = [];                                          // güçlü vuruşlar (vuruş cinsinden)
   if (s.rebar) phr.forEach(p => { const pk = s.pick && p.key in s.pick ? s.pick[p.key] : (s.pickup || 0); for (let d = p.b0 + pk; d < p.b1 - E; d += m) downs.push(d); });
@@ -1139,7 +1229,7 @@ function accompany(s, notes, phr, total, t0, spb) {
     const len = (w.wb - w.wa) * spb, fin = w.bar === lastBar;
     const bf = pcFreq(w.first || w.chg ? w.ch.root : (w.ch.root + 7) % 12, 65.4);
     const bl = fin ? Math.max(1.6, len) : Math.min(1.4, len * 0.95);
-    tone('triangle', bf, fin ? 0.13 : 0.11, 0.012, bl, T(w.wa)); tone('sine', bf * 2, 0.035, 0.01, bl * 0.6, T(w.wa));
+    if (!celloSpans.some(([a, b]) => w.wa >= a - E && w.wa < b - E)) { tone('triangle', bf, fin ? 0.13 : 0.11, 0.012, bl, T(w.wa)); tone('sine', bf * 2, 0.035, 0.01, bl * 0.6, T(w.wa)); }
     if (!fin) (STABS[m] || []).forEach(o => {
       for (let k = 0; w.bar + o + k * m < w.end - E; k++) {
         const b = w.bar + o + k * m;
@@ -1156,7 +1246,7 @@ function accompany(s, notes, phr, total, t0, spb) {
 let reward = null;
 function startReward(songId, fresh) {
   scene = 'reward'; silence(); ac(); parts = [];
-  const s = SONG[songId], spb = 60 / s.tempo, t0 = 0.7, ev = [], hev = [], notes = [], phr = [];
+  const s = SONG[songId], spb = 60 / s.tempo, t0 = 0.7, ev = [], hev = [], iev = [], notes = [], phr = [], cello = [], insts = new Set();
   let beat = 0;
   s.order.forEach((p, pi) => {
     const b0 = beat;
@@ -1167,10 +1257,31 @@ function startReward(songId, fresh) {
       h.line.forEach(([n, d]) => { hev.push({ t: t0 + b2 * spb, n, pi }); notes.push({ b: b2, d, pc: PC(n), h: true }); playNote(FREQ[n], 0.28, t0 + b2 * spb, d * spb); b2 += d; });
       beat = Math.max(beat, b2);
     }
+    // orkestra: oyuncunun bu cümle için kazandığı enstrüman partileri
+    for (const o of ORCH.slice(1)) {
+      if (!earned(s, o.id, p)) continue;
+      const pt = PART(s, o.id, p); if (!pt) continue;
+      let b = b0 + pt.delay;
+      pt.line.forEach(([n, d]) => {
+        iev.push({ t: t0 + b * spb, inst: o.id, d: d * spb });
+        notes.push({ b, d, pc: PC(n), h: true });
+        playNote(instFreq(n, o.id), 0.26, t0 + b * spb, d * spb, o.id); b += d;
+      });
+      if (o.id === 'cello') cello.push([b0, b]);
+      insts.add(o.id);
+    }
     phr.push({ key: p, b0, b1: beat });
   });
-  const acc = accompany(s, notes, phr, beat, t0, spb);
-  reward = { start: performance.now(), ev, hev: hev.sort((a, b) => a.t - b.t), end: t0 + beat * spb + 1, song: s, fresh, acc };
+  const acc = accompany(s, notes, phr, beat, t0, spb, cello);
+  reward = { start: performance.now(), ev, hev: hev.sort((a, b) => a.t - b.t), iev, insts: ['piano', ...ORCH.slice(1).map(o => o.id).filter(id => insts.has(id))], end: t0 + beat * spb + 1, song: s, fresh, acc };
+}
+// bir cümlenin enstrüman partisi ödülde çalar mı: o cümleyi içeren enstrüman bölümü bitti ya da
+// o enstrümanın bu şarkıdaki tüm bölümleri bitti (o zaman bölümü olmayan cümleler de çalar)
+function earned(s, inst, key) {
+  if (OPEN_ALL) return true;
+  const lv = songLevels(s.id, inst);
+  if (lv.length && lv.every(x => save.best[x.l.id])) return true;
+  return lv.some(x => save.best[x.l.id] && (x.l.phrase === key || (SPLIT(s, x.l.phrase) || []).includes(key)));
 }
 function drawReward(now) {
   drawSky(now);
@@ -1204,6 +1315,13 @@ function drawReward(now) {
   };
   if (cur >= 0) ball(reward.ev[cur], duo ? W / 2 - 62 : W / 2, duo ? 370 : 380, duo ? 66 : 78, false);
   if (curH >= 0) ball(reward.hev[curH], W / 2 + 92, 410, 46, true);
+  // orkestra: çalan enstrümanlar, notası tınlarken parlar
+  if (reward.insts.length > 1) reward.insts.forEach((id, k) => {
+    const x = W / 2 + (k - (reward.insts.length - 1) / 2) * 64, y = 470;
+    const on = id === 'piano' ? cur >= 0 && t - reward.ev[cur].t < 0.25 : reward.iev.some(e => e.inst === id && t >= e.t && t < e.t + Math.min(0.3, e.d));
+    circle(x, y, 22); ctx.fillStyle = on ? hue + '55' : '#ffffff10'; ctx.fill();
+    instIcon(orch(id), x, y - 2, on ? 20 : 17);
+  });
   drawParts(DT);
   // ilerleme
   const k = Math.min(1, t / reward.end);
