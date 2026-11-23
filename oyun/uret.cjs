@@ -22,9 +22,7 @@ for (const lv of LEVELS) {
   if (!lv.gen) continue;
   if (only.length ? !only.includes(lv.id) : (!all && maps[lv.id])) continue;
   const song = SONG[lv.song];
-  // tuzak notalar: şarkının notaları; enstrüman bölümünde o enstrümanın partilerindeki notalar da
-  const arrNotes = lv.inst && song.arr && song.arr[lv.inst] ? Object.values(song.arr[lv.inst]).join(' ').split(/\s+/).map(x => x.split(':')[0]).filter(n => n !== 'r') : [];
-  const palette = [...new Set([...Object.values(song.phrases).flat().map(x => x[0]), ...arrNotes])];
+  const palette = [...new Set(Object.values(song.phrases).flat().map(x => x[0]))];
   const t0 = Date.now();
   const best = generate({ ...lv, map: undefined }, palette);
   if (!best) { console.log(`${lv.id}: geçerli aday bulunamadı`); continue; }

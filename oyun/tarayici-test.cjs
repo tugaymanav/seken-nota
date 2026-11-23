@@ -1,6 +1,5 @@
 // Tarayıcı testi: oyunu başsız Chrome/Edge'de açar, Chrome DevTools Protokolü ile sürer (ek paket gerekmez).
-// Kullanım: node tarayici-test.cjs <çıktı-klasörü> [--cozumler cozumler.json] [--oyna id,id] [--resim] [--acik] [--sekmeler violin,cello]
-//   --acik:     oyun ?acik ile açılır (tüm enstrümanlar ve ödül partileri açık).
+// Kullanım: node tarayici-test.cjs <çıktı-klasörü> [--cozumler cozumler.json] [--oyna id,id] [--resim]
 //   --cozumler: `node check.cjs --json > cozumler.json` çıktısı; her bölüm bu aynalarla oyunun kendi
 //               kurallarına göre denetlenir (3★ mı, çizim hata veriyor mu).
 //   --oyna:     bu bölümler gerçek zamanlı oynatılır, kazanma ekranı beklenir.
@@ -47,7 +46,7 @@ async function shot(name) {
   });
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 420, height: 780, deviceScaleFactor: 1, mobile: false });
-  const url = 'file:///' + path.join(__dirname, 'index.html').replace(/\\/g, '/') + (process.argv.includes('--acik') ? '?acik' : '');   // --acik: tüm enstrümanlar ve partiler açık
+  const url = 'file:///' + path.join(__dirname, 'index.html').replace(/\\/g, '/');
   await send('Page.navigate', { url });
   await sleep(1500);
   const report = { yukleme: errors.slice() };
@@ -142,7 +141,7 @@ async function shot(name) {
   if (play && solFile) {
     const sols = JSON.parse(fs.readFileSync(solFile, 'utf8'));
     for (const id of play.split(',')) {
-      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null; mirrors = ${JSON.stringify(sols[id])}; refresh(); startRun(); return { i, end: run.end + Math.max(0, run.start - performance.now()) / 1000 }; })()`);   // top geç kalkabilir (enstrüman girişi)
+      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null; mirrors = ${JSON.stringify(sols[id])}; refresh(); startRun(); return { i, end: run.end }; })()`);
       await sleep(r.end * 1000 + 1500);
       const w = await ev(`win ? { stars: win.stars, st: win.st } : { banner: banner && banner.msg, mode }`);
       console.log(`Oynatma ${r.i + 1} ${id}: ${w.stars ? w.stars + '★' : 'KAZANILMADI ' + JSON.stringify(w)}`);
@@ -176,9 +175,6 @@ async function shot(name) {
     }
     for (const sid of (arg('--haritalar') || 'star,elise,green').split(',')) {
       await ev(`mapSong = SONGS.findIndex(s => s.id === '${sid}'); scene = 'map'; mapSlide = 0; true`); await sleep(500); await shot(`harita-${sid}`);
-    }
-    for (const tab of (arg('--sekmeler') || '').split(',').filter(Boolean)) {      // --sekmeler violin,cello: enstrüman sekmeleri
-      await ev(`mapTab = '${tab}'; mapSong = 0; scene = 'map'; mapSlide = 0; true`); await sleep(500); await shot(`sekme-${tab}`);
     }
     await ev(`startReward('mk', true); true`); await sleep(2500); await shot('odul-mk');
   }
