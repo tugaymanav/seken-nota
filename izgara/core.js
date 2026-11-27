@@ -16,6 +16,7 @@
     g: 'Sol,', a: 'La,', b: 'Si,', j: 'Sib,',
     1: 'Do#', 3: 'Re#', 4: 'Fa#', 5: 'Sol#', 6: 'Sib',
     R: "Re'", 8: "Re#'", M: "Mi'", F: "Fa'", 7: 'Fa#,', 2: 'Sol#,',
+    e: 'Mib', A: 'Lab', X: "Mib'",
   };
   const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
   const MAX_STEPS = 200;

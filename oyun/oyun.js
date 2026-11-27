@@ -383,7 +383,9 @@ function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
 // Her şarkı bir sayfa (bölge); oklarla şarkılar arasında gezilir.
 const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d',
   dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066', elise: '#99e9f2', mk: '#ff922b',
-  prizma: '#e599f7', sakura: '#fcc2d7', wish: '#ff8787', silent: '#a5d8ff', turca: '#ffa94d', canon: '#d0bfff' };
+  prizma: '#e599f7', sakura: '#fcc2d7', wish: '#ff8787', silent: '#a5d8ff', turca: '#ffa94d', canon: '#d0bfff',
+  oldman: '#ffd43b', alouette: '#ffa8a8', spider: '#b2f2bb', michael: '#74c0fc', birthday: '#f783ac', camptown: '#ffc078', deck: '#69db7c', joy: '#ffe066',
+  cucaracha: '#ff922b', sailor: '#4dabf7', scarborough: '#a9e34b', goinhome: '#e9c46a', swan: '#e7f5ff', cancan: '#ff6b6b', prelude: '#91a7ff', fifth: '#ff8787' };
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
 const songOpen = si => si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
@@ -448,10 +450,12 @@ function drawMap(now) {
   // şarkılar arası oklar + noktalar
   if (mapSong > 0) roundIcon(34, 420, 22, '‹', () => { mapSong--; mapSlide = -1; playClick(); });
   if (mapSong < SONGS.length - 1) roundIcon(W - 34, 420, 22, '›', () => { mapSong++; mapSlide = 1; playClick(); });
-  // şarkı noktaları: çok şarkı varsa aralık sıkışır (ekrandan taşmasın)
-  const gap = Math.min(16, (W - 60) / SONGS.length);
+  // şarkı noktaları: 30'dan çok şarkı varsa iki satır; aralık ekrana göre sıkışır
+  const rowsN = SONGS.length > 30 ? 2 : 1, perRow = Math.ceil(SONGS.length / rowsN);
+  const gap = Math.min(16, (W - 60) / perRow);
   SONGS.forEach((so, k) => {
-    circle(W / 2 + (k - (SONGS.length - 1) / 2) * gap, 160, k === mapSong ? 4.5 : Math.min(3.5, gap * 0.25));
+    const r = Math.floor(k / perRow), c = k % perRow, n = Math.min(perRow, SONGS.length - r * perRow);
+    circle(W / 2 + (c - (n - 1) / 2) * gap, rowsN === 1 ? 160 : 152 + r * 11, k === mapSong ? 4.5 : Math.min(3.5, gap * 0.25));
     ctx.fillStyle = k === mapSong ? hue : songDone(so.id) ? GOLD : '#4d4778'; ctx.fill();
   });
 }
