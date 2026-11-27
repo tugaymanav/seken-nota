@@ -123,7 +123,8 @@ Keman (karşı ezgi), çello (bas) ve flüt (üst ses) partileriyle 59 enstrüma
 - Yıldızlar normal kurallarla (sisli bölümde deneme sayısı), ayrı kayıt: `save.ear[id]`. Sis önizleme yardımı ayrı anahtar (`save.assisted['ear:'+id]`). Kazanınca renkler açılır, başlık "Golden ear!"; Next sonraki kulakla oynanabilir bölüme gider; şarkı ödül çalımı tetiklenmez.
 - Kod: `oyun.js` `earMode`, `hearOn`, `earOn()`, `earPlayable()`, `bestOf()`, `akey()`. `earMode` kaydedilmez (sayfa yenilenince kapalı).
 - Test: `node oyun/tarayici-test.cjs <çıktı> --cozumler <json> --kulak` (v2 ve pr-1 çözümleri json'da olmalı): harita, gri bölüm, dinleme, çözüm, kazanma ekranı görüntüleri.
-- Karar bekleyen: kulak yıldızları ses kilitlerine sayılsın mı (şu an saymıyor)? Melodi şeridinde ilk nota (başlangıç) ipucu olarak renkli gösterilsin mi?
+- Melodi şeridinde her topun **ilk notası** renkli ve harfli (başlangıç ipucu, kullanıcı istedi).
+- Kulak yıldızları ses kilitlerine sayılmaz; kullanıcı ayrı bir ödüle bağlanmasını istedi (ne olacağı karar aşamasında).
 
 ## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
 Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.

@@ -906,7 +906,7 @@ function drawMelody(now, res) {
     for (let k = 0; k < b; k++) { circle(xs[i] + (xs[i + 1] - xs[i]) * (k + 0.5) / b, y + dy, dr); ctx.fillStyle = col; ctx.fill(); }
   }
   for (let i = 0; i < n; i++) {
-    const note = LV.notes[i], ear = earOn(), c = ear ? EAR_PILL : COL[note], y = ys[i];
+    const note = LV.notes[i], ear = earOn() && i > 0, c = ear ? EAR_PILL : COL[note], y = ys[i];
     const lit = (mode === 'play' && i < played && res.hits[i].ok) || li2 === i;
     const bad = (mode === 'play' && i < played && !res.hits[i].ok) || (mode === 'edit' && res.hits[i] && !res.hits[i].ok);
     const pop = li2 === i ? 1 + 0.15 * (1 - Math.min(1, ((now - listen.start) / 1000 - listen.times[i]) * 4)) : 1;
@@ -1045,14 +1045,14 @@ function drawDuet(now, resAll, t, t2) {
       ctx.beginPath(); ctx.moveTo(xs[i] + R, y); ctx.lineTo(xs[i + 1] - R, y); ctx.stroke();
     }
     p.notes.forEach((note, i) => {
-      const c = earOn() ? EAR_PILL : COL[note], lit = (mode === 'play' && i < played && r.hits[i].ok) || li2 === i;
+      const ear = earOn() && i > 0, c = ear ? EAR_PILL : COL[note], lit = (mode === 'play' && i < played && r.hits[i].ok) || li2 === i;
       const bad = (mode === 'play' && i < played && !r.hits[i].ok) || (mode === 'edit' && r.hits[i] && !r.hits[i].ok);
       circle(xs[i], y + 2, R); ctx.fillStyle = shade(c, -0.55); ctx.fill();
       circle(xs[i], y, R); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
       if (!lit) { circle(xs[i], y, R - 2.5); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
       if (bad) { circle(xs[i], y, R + 2.5); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (b) { circle(xs[i], y, R + 1.5); ctx.strokeStyle = GOLD2 + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
-      if (R >= 7 && !earOn()) text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
+      if (R >= 7 && !ear) text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
     });
   });
 }
