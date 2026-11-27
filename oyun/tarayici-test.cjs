@@ -194,7 +194,33 @@ async function shot(name) {
       console.log(`Kulak ${id}: tanıtım ${r.intro ? 'VAR (hata)' : 'yok'}, earOn ${r.earOn}, dinleme ayna koymadı: ${heard && heard.m === 0}, kazandı ${s.win}, kulak yıldızı ${s.ear ? s.ear.stars : '-'}, normal kayıt ${JSON.stringify(s.best)}`);
     }
     await ev(`win = null; scene = 'map'; true`); await sleep(400); await shot('kulak-6-harita-sonra');
-    await ev(`__sn.setEar(false); true`);
+    // rozet: Twinkle'ın tüm bölümleri kulakla 3★ → haritada 🏅, ödül altın düzenle (gitar bas + arp)
+    const b = await ev(`(() => { LEVELS.filter(l => l.song === 'star').forEach(l => save.ear[l.id] = { stars: 3 }); mapSong = 0; scene = 'map'; return songEarDone('star'); })()`);
+    await sleep(400); await shot('kulak-7-rozet');
+    errors.length = 0;
+    await ev(`(() => { startReward('star', false, true); return true; })()`); await sleep(3500); await shot('kulak-8-altin-duzen');
+    console.log(`Rozet: Twinkle ${b ? 'var' : 'YOK'}, altın düzen ${errors.length ? 'HATA ' + errors.join(' | ') : 'hatasız'}`);
+    // Kulak Ustası: eşikler, harita, sınırlı dinleme
+    const u = await ev(`(() => { silence(); LEVELS.slice(0, 12).forEach(l => save.ear[l.id] = { stars: 3 }); scene = 'map'; mapSong = SONGS.length - 1;
+      const ids = LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.earOnly);
+      return { es: earStars(), open: ids.map(x => x.l.id + (earPlayable(x.i) ? '+' : '-')).join(' '), sounds: INSTRUMENTS.filter(it => it.ear && soundOpen(it)).map(it => it.id).join(',') }; })()`);
+    await sleep(400); await shot('kulak-9-usta-harita');
+    console.log(`Kulak Ustası: ${u.es} kulak yıldızı · açık ${u.open} · kulak sesleri ${u.sounds || '-'}`);
+    for (const id of Object.keys(sols).filter(k => k.startsWith('ek-'))) {
+      const h = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); const h0 = hearsLeft; __sn.setHear(true);
+        let cell = null; for (let r = 0; r < G.rows && !cell; r++) for (let c = 0; c < G.cols && !cell; c++) if (G.cells[r][c].note) cell = [r, c];
+        for (let k = 0; k < h0 + 1; k++) tapCell(cell[0], cell[1]); return { h0, left: hearsLeft, banner: banner && banner.msg, earMode }; })()`);
+      if (id === 'ek-1') { await sleep(200); await shot('kulak-10-ek-1'); }
+      await ev(`__sn.setHear(false); mirrors = ${JSON.stringify(sols[id])}; refresh(); true`);
+      const end = await ev(`(() => { startRun(); return run.end; })()`);
+      await sleep(end * 1000 + 1500);
+      const s = await ev(`({ ear: save.ear['${id}'], best: save.best['${id}'], win: !!win })`);
+      if (id === 'ek-6') await shot('kulak-11-ek-6-kazanma');
+      console.log(`  ${id}: dinleme ${h.h0} → ${h.left} (${h.banner}), kazandı ${s.win}, kulak ★${s.ear ? s.ear.stars : '-'}, normal kayıt ${s.best ? 'VAR (hata)' : 'yok'}`);
+      await ev(`win = null; true`);
+    }
+    await ev(`scene = 'title'; save.instrument = 'choir'; true`); await sleep(300); await shot('kulak-12-baslik-koro');
+    await ev(`__sn.setEar(false); save.instrument = 'box'; true`);
   }
 
   // ---- ses kilitleri ve satın alma (--magaza): temiz kayıtta yalnız 2 ses açık; Harp'a göz at, satın al ----

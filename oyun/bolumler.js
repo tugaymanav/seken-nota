@@ -510,6 +510,18 @@
     } });
   SONG.fifth.phrases.AB = cat(SONG.fifth.phrases.A, SONG.fifth.phrases.B);
 
+  // Kulak Ustası (Golden Ear): yalnız kulak modunda, kulak yıldızıyla açılır (earStars). İlk nota ipucu yok,
+  // 👂 Hear dokunuşu sınırlı (hears). Melodiler önceki şarkılardan; normal haritada görünmez (earOnly).
+  add({ id: 'kulak', title: 'Golden Ear', tempo: 100, earOnly: true, order: ['A', 'B', 'C', 'D', 'E', 'F'],
+    phrases: {
+      A: SONG.star.phrases.A,
+      B: cat(SONG.lamb.phrases.A, SONG.lamb.phrases.B),
+      C: cat(SONG.fj.phrases.A, SONG.fj.phrases.B),
+      D: cat(SONG.ode.phrases.A, SONG.ode.phrases.C),
+      E: cat(SONG.jb.phrases.A, SONG.jb.phrases.D),
+      F: cat(SONG.star.phrases.A, SONG.star.phrases.B, SONG.star.phrases.C),
+    } });
+
   // Üretim tarifi kalıpları (2. parti): G9 orta, G10 büyük, GH kesişen yol / yedeksiz
   const G9 = (seed, o) => ({ rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.65, lead: [3, 8], seed, tries: 150000, ...o });
   const G10 = (seed, o) => ({ rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.75, lead: [2, 7], seed, tries: 150000, ...o });
@@ -1021,6 +1033,18 @@
     L({ id: 'b5-2', song: 'fifth', phrase: 'B', title: 'Imitation', intro: ["New: A♭ and high E♭'.", "G G G E♭ A♭ A♭ A♭ G E♭' E♭' E♭' C'"], gen: G10(5002) }),
     L({ id: 'b5-3', song: 'fifth', phrase: 'AB', title: 'Symphony No. 5', intro: ['Grand finale: the whole opening.', 'Twenty notes, no spares.'], gen: GH(5003, { tries: 250000 }) }),
   ];
+  // ---- Kulak Ustası (yalnız kulak modu) ----
+  const E = o => L({ song: 'kulak', earOnly: true, ...o });
+  LEVELS.push(
+    E({ id: 'ek-1', phrase: 'A', title: 'First Echo', earStars: 6, hears: 6,
+        gen: { rows: 7, cols: 7, turns: [2, 4], par: 3, decoys: 8, walls: 1, spread: 0.7, lead: [1, 4], seed: 5101 } }),
+    E({ id: 'ek-2', phrase: 'B', title: 'Little Lamb', earStars: 24, hears: 6, gen: G9(5102, { decoys: 12 }) }),
+    E({ id: 'ek-3', phrase: 'C', title: 'Morning Bells', earStars: 54, hears: 5, gen: G9(5103, { par: 5, decoys: 12 }) }),
+    E({ id: 'ek-4', phrase: 'D', title: 'Joyful', earStars: 96, hears: 5, gen: G10(5104) }),
+    E({ id: 'ek-5', phrase: 'E', title: 'Sleigh Ride', earStars: 150, hears: 4, gen: G10(5105, { turns: [5, 8], par: 6 }) }),
+    E({ id: 'ek-6', phrase: 'F', title: 'Golden Ear', earStars: 220, hears: 3, gen: G10(5106, { turns: [5, 8], par: 6 }) }),
+  );
+
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];
 

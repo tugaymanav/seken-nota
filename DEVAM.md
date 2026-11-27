@@ -19,7 +19,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
 - Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
 
-## İlerleme (50 şarkı, 169 bölüm)
+## İlerleme (50 şarkı, 169 bölüm + kulak modunda Golden Ear, 6 bölüm)
 1–6. Parlak Yıldız, Ay Işığında, Mary'nin Kuzusu, Tembel Çocuk, Neşeye Övgü, Çan Sesleri: ana yol, mekanikler sırayla açılır (ayna, es, duvar, sekme, sabit ayna, hızlı top).
 7. Usta Turu: sis ve kesişen yollar.
 8. İki Ses: iki top, düet ve kanon.
@@ -124,7 +124,13 @@ Keman (karşı ezgi), çello (bas) ve flüt (üst ses) partileriyle 59 enstrüma
 - Kod: `oyun.js` `earMode`, `hearOn`, `earOn()`, `earPlayable()`, `bestOf()`, `akey()`. `earMode` kaydedilmez (sayfa yenilenince kapalı).
 - Test: `node oyun/tarayici-test.cjs <çıktı> --cozumler <json> --kulak` (v2 ve pr-1 çözümleri json'da olmalı): harita, gri bölüm, dinleme, çözüm, kazanma ekranı görüntüleri.
 - Melodi şeridinde her topun **ilk notası** renkli ve harfli (başlangıç ipucu, kullanıcı istedi).
-- Kulak yıldızları ses kilitlerine sayılmaz; kullanıcı ayrı bir ödüle bağlanmasını istedi (ne olacağı karar aşamasında).
+- **Kulak yıldızlarının ödülleri** (kullanıcı üçünü seçti, normal yıldızdan ayrı):
+  1. **Yalnız kulakla açılan sesler** (satılmaz): Celesta 30, Kalimba 70, Steel Drum 120, Choir 180 kulak yıldızı (`INSTRUMENTS` `ear` alanı). Başlıkta kilitliyken dinlenir, satın alma paneli açılmaz.
+  2. **Şarkı rozeti + altın düzen:** bir şarkının bütün bölümleri kulakla 3★ → başlıkta 🏅, haritada altın nokta, "🏅 Hear the song" şarkıyı **altın düzenle** çalar (`accompany(..., gold)`: gitar bas, yarım vuruşlarda arp akoru; 6/8'de sekizlik). Rozet kazanılınca kazanma ekranında yazar, düğme ödül çalımına gider.
+  3. **Kulak Ustası (Golden Ear) şarkısı** (`kulak`, `earOnly: true`, `ek-1..6`): yalnız kulak modu haritasında, son şarkıdan sonra. Eşikler 6 / 24 / 54 / 96 / 150 / 220 kulak yıldızı (`earStars`). İlk nota ipucu yok, 👂 Hear dokunuşu sınırlı (6 / 6 / 5 / 5 / 4 / 3, `hears`). Melodiler: Twinkle A, Lamb A+B, Frère Jacques A+B, Ode A+C, Jingle A+D, Twinkle tamamı (21 nota). Haritalar G9/G10, hepsi par'da tek çözümlü (ek-6 üretimi ~50 sn).
+- Kod: `MAIN_SONGS` / `MAIN_LV` normal liste (earOnly hariç; yıldız paydası, şarkı sayısı, harita). `songEarDone()`, `hearsLeft`, `levelNo()` (Kulak Ustası kendi içinde 1..6).
+- Koro sesi: tiz notalar ilk biçimleyiciye (700 Hz) oturup çok yükseliyordu; frekansa göre kısılıyor. Tepe 0.37–0.48.
+- Test `--kulak` artık rozet, altın düzen, Kulak Ustası eşikleri, sınırlı dinleme ve ek-1..6 çözümlerini de dener (json'da v2, pr-1, star bölümleri ve ek-1..6 olmalı).
 
 ## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
 Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.
@@ -155,6 +161,7 @@ Kullanıcının fikirleri:
 - Bonus ritim bölümleri: şarkı çalarken oyuncu ritme tıklayarak eşlik eder, isabete göre puan/para kazanır. Notlar: zamanlama AC saatiyle ölçülür (Mükemmel ±50 ms, İyi ±100 ms); kulaklık/telefon gecikmesi için kalibrasyon ekranı gerekir (`AudioContext.outputLatency` + "vuruşa dokun" ayarı). Zorluk: vuruş (kolay), 2. ve 4. vuruşa alkış (orta), melodinin ritmi (zor). Oyunun kimliğine uygun görsel: top aynalara doğru gider, dokununca seker. Oyunda henüz para yok; ne işe yarayacağı (enstrüman, tema, ipucu) birlikte tasarlanmalı.
 
 ## Sıradaki adım
+- **Kulak ödüllerini dene:** yeni 4 sesin tınısı, altın düzen (arp + bas) kulağa nasıl geliyor, Kulak Ustası eşikleri ve dinleme sınırları uygun mu? Test için `?all` her şeyi açar.
 - **Kulak modunu dene:** haritada 👂 → bitirdiğin bir bölüm. Zorluk doğru mu (Twinkle gibi kısa cümlelerde kolay, uzunlarda çok mu zor)? 👂 Hear aracı anlaşılır mı? Karar bekleyenler Kulak modu bölümünde.
 - **16 yeni şarkıyı dinle (Hear the song):** melodi ya da ritim yanlışı varsa `bolumler.js`'te cümle düzeltilir, ilgili bölümler `uret.cjs` ile yeniden üretilir. Ses kilidi eşikleri (en çok 250) 507 yıldıza göre yeniden düşünülebilir.
 - **Yeni 5 şarkıyı tarayıcıda dinle ve oyna:** Sakura'nın dizisi ve akorları, Silent Night'ın 6/8 ödül eşliği (eşlik oranı 0.37, en yüksek), Turkish March'ın hızı, Canon in D finalinin (can-3) kanonu kulağa iyi geliyor mu?
