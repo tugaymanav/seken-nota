@@ -23,6 +23,10 @@
 
   // 2. topun başlangıcı (İki Ses): E doğu, W batı, N kuzey, S güney
   const DIRS2 = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] };
+  // Prizma (sabit): beyaz top içinden ilk geçişinde ikiye ayrılır. Beyaz düz devam eder, altın top
+  // prizmanın eğimindeki aynadan sekmiş gibi 90° sapar (P: '/', Q: '\'). Ayrıldıktan sonra prizma
+  // her iki topu da düz geçirir. Altın top prizmada doğar: kanona girişi beyazın yoluna bağlıdır.
+  const PRISMS = { P: '/', Q: '\\' };
 
   // harita: '.' boş, '#' duvar, NOTES'taki harfler notalar, '/' '\' '|' '-' sabit ayna,
   //         > < ^ v başlangıç (1. top), E W N S başlangıç (2. top)
@@ -30,21 +34,23 @@
     const rows = lv.map.length, cols = lv.map[0].length;
     const cells = [];
     let start = null, start2 = null;
+    const prisms = [];
     for (let r = 0; r < rows; r++) {
       if (lv.map[r].length !== cols) throw new Error(`${lv.title}: satır ${r} uzunluğu farklı`);
       const row = [];
       for (let c = 0; c < cols; c++) {
         const ch = lv.map[r][c];
-        const cell = { wall: ch === '#', note: NOTES[ch] || null, fixed: MIRRORS.includes(ch) ? ch : null };
-        if (DIRS[ch]) { start = { r, c, dx: DIRS[ch][0], dy: DIRS[ch][1] }; cell.start = ch; }
+        const cell = { wall: ch === '#', note: NOTES[ch] || null, fixed: MIRRORS.includes(ch) ? ch : null, prism: PRISMS[ch] || null };
+        if (cell.prism) prisms.push({ r, c, m: cell.prism });
+        else if (DIRS[ch]) { start = { r, c, dx: DIRS[ch][0], dy: DIRS[ch][1] }; cell.start = ch; }
         else if (DIRS2[ch]) { start2 = { r, c, dx: DIRS2[ch][0], dy: DIRS2[ch][1] }; cell.start = ch; cell.ball = 1; }
-        else if (ch !== '.' && !cell.wall && !cell.note && !cell.fixed) throw new Error(`${lv.title}: bilinmeyen karakter ${ch}`);
+        else if (ch !== '.' && !cell.wall && !cell.note && !cell.fixed && !cell.prism) throw new Error(`${lv.title}: bilinmeyen karakter ${ch}`);
         row.push(cell);
       }
       cells.push(row);
     }
     if (!start) throw new Error(`${lv.title}: başlangıç yok`);
-    return { rows, cols, cells, start, starts: start2 ? [start, start2] : [start] };
+    return { rows, cols, cells, start, starts: start2 ? [start, start2] : [start], prisms };
   }
 
   // Çok toplu bölüm (lv.parts): her top kendi melodisini çalar, aynalar ortaktır, toplar birbirini
@@ -52,11 +58,40 @@
   // böylece simulate/rhythm/makePrune değişmeden her top için ayrı çalışır.
   function views(lv, g) {
     if (!lv.parts || lv.parts.length < 2) return [{ lv, g }];
+    // prizmalı bölüm: altın topun başlangıcı beyazın yoluna bağlı (prismG), görünümde g yer tutucu
+    if (g.prisms && g.prisms.length) return lv.parts.map((p, b) => ({ lv: { ...lv, notes: p.notes, beats: p.beats }, g, prism: b > 0 }));
     return lv.parts.map((p, b) => ({ lv: { ...lv, notes: p.notes, beats: p.beats }, g: { ...g, start: g.starts[b] } }));
   }
 
+  // Prizma: beyaz topun sonucundan altın topun ızgara görünümü (prizmada, sapmış yönle doğar).
+  // Altın topun adımları kendi doğuşuna göre (t = 0 prizmada); res.t0 beyazın saatinde doğuş anı.
+  function prismG(g, res) {
+    const s = res.split;
+    return s ? { ...g, start: { r: s.r, c: s.c, dx: s.dx, dy: s.dy }, spent: true } : null;
+  }
+  const NOSPLIT = () => ({ steps: [], hits: [], outcome: 'nosplit', gaps: [], got: 0, t0: 0 });
+  function simPrism(v, g, white, mirrors, opts) {
+    const g2 = prismG(g, white);
+    if (!g2) return NOSPLIT();
+    const res = simulate(v.lv, g2, mirrors, opts);
+    if (!res.pruned && !res.undecided) res.t0 = white.split.t;
+    return res;
+  }
+  // tüm topları benzet (oyun ve üretici): prizmalı bölümde altın top beyazdan sonra
+  function simAll(vs, mirrors) {
+    const out = [];
+    vs.forEach((v, b) => out.push(v.prism ? simPrism(v, v.g, out[0], mirrors) : simulate(v.lv, v.g, mirrors)));
+    return out;
+  }
+  // prizmalı bölümde altın top kanona doğru vuruşta mı giriyor: ilk notalar arası = gecikme (adım)
+  // dönen değer: 0 doğru, >0 altın top geç, <0 erken, null karşılaştırılamaz
+  function entryOff(lv, white, gold) {
+    if (!white.hits.length || !gold.hits.length) return null;
+    return gold.t0 + gold.hits[0].t - white.hits[0].t - lv.parts[1].delay;
+  }
+
   // oyuncunun ayna koyabileceği kare mi
-  const placeable = (g, r, c) => { const k = g.cells[r][c]; return !k.wall && !k.fixed && !k.start; };
+  const placeable = (g, r, c) => { const k = g.cells[r][c]; return !k.wall && !k.fixed && !k.start && !k.prism; };
   // Ayna yönleri: '/' ve '\' topu 90° çevirir. '|' ve '-' düz aynalardır:
   // top yüzüne dik gelirse geri döner (aynı yoldan geri), kenarına gelirse (aynaya paralel) kırılır.
   // turn() null dönerse top kırıldı demektir.
@@ -77,6 +112,7 @@
     const hits = [];
     const seen = new Set();
     let idx = 0, outcome = 'loop', bounceRun = 0;
+    let split = null;                      // prizmada ayrılma (yalnız beyaz top, ilk geçiş)
     for (let t = 1; t <= MAX_STEPS; t++) {
       const nr = r + dy, nc = c + dx;
       const blocked = nr < 0 || nc < 0 || nr >= g.rows || nc >= g.cols || g.cells[nr][nc].wall;
@@ -109,6 +145,7 @@
         if (!ok) { outcome = 'wrong'; break; }
         if (++idx === notes.length) { outcome = 'ok'; break; }
       }
+      if (cell.prism && !g.spent && !split) { const nd = turn(dx, dy, cell.prism); split = { r, c, t, dx: nd[0], dy: nd[1] }; step.split = true; }
       const m = cell.fixed || mirrors[key];
       if (m) {
         const nd = turn(dx, dy, m);
@@ -123,7 +160,7 @@
     }
     const gaps = [];                       // art arda iki nota arasındaki adım sayısı
     for (let i = 0; i + 1 < hits.length; i++) gaps.push(hits[i + 1].t - hits[i].t);
-    return { steps, hits, outcome, gaps, got: idx };
+    return { steps, hits, outcome, gaps, got: idx, split };
   }
 
   // Ritim gerçek zamanla ölçülür: top bpm hızında gider (adım = 60/bpm sn), şarkı lv.tempo'da.
@@ -174,7 +211,7 @@
     return 1 + (!lv.rhythm || rhythm(lv, res, bpm).ok ? 1 : 0) + (used <= lv.par ? 1 : 0);
   }
 
-  const api = { NOTES, MIRRORS, DIRS2, turn, views, parse, simulate, rhythm, bestBpm, makePrune, score,placeable, MAX_STEPS, TOL, BPM_MIN, BPM_MAX, BPM_STEP };
+  const api = { NOTES, MIRRORS, DIRS2, PRISMS, turn, views, prismG, simPrism, simAll, entryOff, parse, simulate, rhythm, bestBpm, makePrune, score, placeable, MAX_STEPS, TOL, BPM_MIN, BPM_MAX, BPM_STEP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SN = api;
 })(this);

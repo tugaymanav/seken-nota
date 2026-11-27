@@ -201,6 +201,7 @@ function playNote(f, vol = 0.42, when = 0, dur = 0.45, inst) {
 }
 const playShatter = when => { [2600, 3400, 4100, 5300].forEach((f, i) => tone('square', f, 0.03, 0.001, 0.12 + i * 0.03, when + i * 0.018)); tone('sawtooth', 90, 0.1, 0.005, 0.2, when); };
 const playBuzz = when => { tone('sawtooth', 98, 0.1, 0.01, 0.3, when); tone('sawtooth', 104, 0.08, 0.01, 0.3, when); };
+const playSplit = when => { [1568, 1976, 2349, 3136].forEach((f, i) => tone('sine', f, 0.05, 0.002, 0.35, when + i * 0.03)); };   // prizma: ışıltı
 const playKnock = when => tone('triangle', 150, 0.16, 0.002, 0.08, when);
 const playClick = (when = 0) => tone('square', 1900, 0.02, 0.001, 0.03, when);
 const playPop = (when = 0) => { tone('sine', 660, 0.12, 0.002, 0.09, when); tone('sine', 990, 0.06, 0.002, 0.07, when + 0.03); };
@@ -480,7 +481,13 @@ let VS = [], pvs = [];
 const GOLD2 = '#ffc94d';
 const duet = () => VS.length > 1;
 const ballName = b => (b ? 'Gold ball' : 'White ball');
-const refresh = () => { pvs = VS.map(v => SN.simulate(v.lv, v.g, mirrors)); pv = pvs[0]; };
+const refresh = () => { pvs = SN.simAll(VS, mirrors); pv = pvs[0]; };
+// Prizma: altın top beyazın prizmada ayrıldığı yerde doğar; giriş farkı adım olarak (0 = doğru vuruş)
+const prismLv = () => VS.length > 1 && !!VS[1].prism;
+const entryOf = rs => (prismLv() && rs[0].outcome === 'ok' && rs[1].outcome === 'ok' ? SN.entryOff(LV, rs[0], rs[1]) : 0);
+const entryTip = d => `Gold ball comes in ${Math.abs(d)} square${Math.abs(d) > 1 ? 's' : ''} too ${d > 0 ? 'late' : 'early'}`;
+// tüm toplar ritimde mi (prizmada giriş vuruşu dahil); tarayıcı testi de kullanır
+const rhythmAll = rs => rs.every((r, b) => !LV.rhythm || SN.rhythm(VS[b].lv, r, LV.tempo).ok) && entryOf(rs) === 0;
 
 function startLevel(i) {
   scene = 'game'; li = i; LV = LEVELS[i]; G = SN.parse(LV); VS = SN.views(LV, G);
@@ -531,9 +538,10 @@ function startRun() {
   if (mode === 'play') { silence(); mode = 'edit'; run = null; return; }
   silence(); ac(); win = null; banner = null; listen = null;
   if (LV.fog) tries++;
-  const resAll = VS.map(v => SN.simulate(v.lv, v.g, mirrors)), res = resAll[0], SPB = 60 / LV.tempo, lead = 0.35;
+  const resAll = SN.simAll(VS, mirrors), res = resAll[0], SPB = 60 / LV.tempo, lead = 0.35;
   let off = resAll.map(() => 0);                      // her topun kalkış gecikmesi (adım)
-  if (resAll.length > 1) {
+  if (prismLv()) off = [0, resAll[1].t0];             // altın top ayrıldığı anda kalkar
+  else if (resAll.length > 1) {
     const first = resAll.map(r => (r.hits.length ? r.hits[0].t : 0));
     const want = resAll.map((r, b) => first[0] + LV.parts[b].delay - first[b]);
     const mn = Math.min(...want); off = want.map(x => x - mn);
@@ -542,6 +550,7 @@ function startRun() {
     const when = lead + (off[b] + s.t) * SPB;
     if (s.hit !== undefined) { const h = r.hits[s.hit], nb = (VS[b] ? VS[b].lv : LV).beats[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when, (nb || 2) * SPB); if (!h.ok) playBuzz(when); }
     if (s.broken) playShatter(when);
+    if (s.split && !b) playSplit(when);
     if (s.bounce) playKnock(when - SPB / 2 + 0.02);
     else if (s.turn && s.hit === undefined) playClick(when);
   }));
@@ -557,7 +566,9 @@ function finishRun() {
     const qb = resAll.findIndex((r, b) => !SN.rhythm(VS[b].lv, r, LV.tempo).ok);   // ritmi tutmayan top (ipucu için)
     if (qb > 0) { res = resAll[qb]; lvv = VS[qb].lv; }
   }
-  const q0 = res.outcome === 'ok' ? SN.rhythm(lvv, res, LV.tempo) : null;
+  let q0 = res.outcome === 'ok' ? SN.rhythm(lvv, res, LV.tempo) : null;
+  const eo = q0 && q0.ok ? entryOf(resAll) : 0;
+  if (eo) q0 = { ...q0, ok: false, entry: eo };          // prizma: altın top yanlış vuruşta girdi
   if (LV.fog && q0 && !q0.ok) {                     // sisli bölümde ritimsiz bitiş = başarısız deneme
     showBanner(`Rhythm off: ${rhythmTip(q0, res)}`, '#ff8787', 3);
     if (fogOn()) lastRun = res.steps;
@@ -588,11 +599,13 @@ function failText(res, L2 = LV) {
     const n = res.hits.length, h = res.hits[n - 1];
     return `Note ${n} should be ${NN(L2.notes[n - 1])}, it played ${NN(h.note)}`;
   }
+  if (res.outcome === 'nosplit') return 'the white ball must pass through the prism first';
   if (res.outcome === 'stuck') return 'The ball got stuck';
   if (res.outcome === 'broken') return 'The ball hit a mirror edge and shattered';
   return res.hits.length ? `Tune unfinished: ${res.got}/${L2.notes.length} notes` : 'The ball missed every note';
 }
 function rhythmTip(q, res, L2 = LV) {
+  if (q.entry) return entryTip(q.entry);
   const i = q.okEach.findIndex(x => !x);
   if (i < 0) return '';
   const need = L2.beats[i], got = res.gaps[i];
@@ -651,6 +664,8 @@ function drawGame(now, dt) {
         if (!h.ok) shake = 1;
       }
       if (st.broken) { burst(cx(st.c), cy(st.r), '#d0ebff', 26, 220); shake = 1; }
+      if (st.split) ['#74c0fc', '#b197fc', '#f783ac', '#ffd43b'].forEach(c => burst(cx(st.c), cy(st.r), c, 6, 160));   // prizma
+
     }
     run.last = curStep;
   }
@@ -760,12 +775,13 @@ function drawGame(now, dt) {
     const bad = pvs.findIndex(r => r.outcome !== 'ok');
     let msg, col;
     if (bad < 0) {
-      const ok = pvs.every((r, b) => SN.rhythm(VS[b].lv, r, LV.tempo).ok);
-      msg = ok ? 'Both balls ready · rhythm perfect' : 'Both tunes complete · rhythm off'; col = ok ? '#8ce99a' : '#ffd43b';
+      const ok = rhythmAll(pvs), eo = entryOf(pvs);
+      msg = ok ? 'Both balls ready · rhythm perfect' : eo && pvs.every((r, b) => SN.rhythm(VS[b].lv, r, LV.tempo).ok) ? entryTip(eo) : 'Both tunes complete · rhythm off';
+      col = ok ? '#8ce99a' : '#ffd43b';
       if (ok && used() <= LV.par) msg += ' · ★★★';
     } else {
       const r = pvs[bad], L2 = VS[bad].lv;
-      msg = ballName(bad) + ': ' + (r.outcome === 'wrong' ? `note ${r.hits.length} will play ${NN(r.hits[r.hits.length - 1].note)}, needs ${NN(L2.notes[r.hits.length - 1])}`
+      msg = ballName(bad) + ': ' + (r.outcome === 'nosplit' ? 'white must pass through the prism' : r.outcome === 'wrong' ? `note ${r.hits.length} will play ${NN(r.hits[r.hits.length - 1].note)}, needs ${NN(L2.notes[r.hits.length - 1])}`
         : r.outcome === 'broken' ? 'will hit a mirror edge and shatter' : `${r.got}/${L2.notes.length} notes on the path`);
       col = r.outcome === 'wrong' || r.outcome === 'broken' ? '#ffa8a8' : MUTED;
     }
@@ -897,6 +913,7 @@ function drawCell(r, c, now) {
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = fk ? '#ffffff30' : '#1e1940'; ctx.fill();
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.strokeStyle = '#2d2760'; ctx.lineWidth = 1.5; ctx.stroke();
   }
+  if (k.prism) drawPrism(x, y, k.prism, now);
   if (k.start) {                                         // fırlatıcı
     const { dx, dy } = k.ball ? G.starts[1] : G.start, mx = x + cs / 2, my = y + cs / 2, a = cs * 0.36;
     circle(mx, my, cs * 0.28); ctx.fillStyle = k.ball ? '#4a3a12' : '#2c2558'; ctx.fill();
@@ -908,9 +925,26 @@ function drawCell(r, c, now) {
   }
 }
 
+// Prizma: gökkuşağı renkli elmas; içindeki beyaz çizgi altın topun sapacağı eğim (/ ya da \)
+function drawPrism(x, y, m, now) {
+  const mx = x + cs / 2, my = y + cs / 2, a = cs * 0.34, glow = 0.6 + 0.4 * Math.sin(now / 420);
+  ctx.save();
+  ctx.shadowColor = '#e599f7'; ctx.shadowBlur = 14 * glow;
+  const g = ctx.createLinearGradient(mx - a, my - a, mx + a, my + a);
+  ['#74c0fc', '#b197fc', '#f783ac', '#ffd43b'].forEach((c, i) => g.addColorStop(i / 3, c));
+  ctx.beginPath(); ctx.moveTo(mx, my - a); ctx.lineTo(mx + a, my); ctx.lineTo(mx, my + a); ctx.lineTo(mx - a, my); ctx.closePath();
+  ctx.fillStyle = g; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1.5; ctx.stroke();
+  const L = a * 0.62, [ax, ay, bx, by] = m === '/' ? [-L, L, L, -L] : [-L, -L, L, L];
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(mx + ax, my + ay); ctx.lineTo(mx + bx, my + by); ctx.stroke();
+  ctx.restore();
+}
+
 // ---------- İki Ses: 2. top, iki satırlı melodi şeridi, tanıtım ----------
 function drawBall2(now, t2) {
   const r2 = mode === 'play' ? run.resAll[1] : pvs[1];
+  if (!r2.steps.length) return;                          // prizmaya varılmadı: altın top yok
   const cur = mode === 'play' ? Math.floor(t2 / run.spb) : -1;
   const pts = mode === 'play' ? pathPoints(r2.steps, cur) : pathPoints(r2.steps);
   if (pts.length > 1) {
@@ -934,7 +968,9 @@ function drawBall2(now, t2) {
   }
   let bp;
   if (mode === 'play') bp = ballPos(r2.steps, Math.max(0, t2), run.spb);
+  else if (prismLv()) return;                            // prizma: altın top ayrılana dek beyazın içinde
   else { const st = G.starts[1], bob = Math.sin(now / 300 + 1.5) * 2; bp = { x: cx(st.c), y: cy(st.r) + bob }; }
+  if (mode === 'play' && prismLv() && t2 < 0) return;
   if (mode === 'play') for (let k = 1; k <= 6; k++) {
     const p = ballPos(r2.steps, Math.max(0, t2 - k * 0.03), run.spb);
     ctx.globalAlpha = 0.25 * (1 - k / 7); circle(p.x, p.y, cs * 0.15 * (1 - k / 9)); ctx.fillStyle = GOLD2; ctx.fill();

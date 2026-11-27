@@ -1,5 +1,5 @@
 // Tarayıcı testi: oyunu başsız Chrome/Edge'de açar, Chrome DevTools Protokolü ile sürer (ek paket gerekmez).
-// Kullanım: node tarayici-test.cjs <çıktı-klasörü> [--cozumler cozumler.json] [--oyna id,id] [--resim]
+// Kullanım: node tarayici-test.cjs <çıktı-klasörü> [--cozumler cozumler.json] [--oyna id,id] [--ara id,id] [--resim]
 //   --cozumler: `node check.cjs --json > cozumler.json` çıktısı; her bölüm bu aynalarla oyunun kendi
 //               kurallarına göre denetlenir (3★ mı, çizim hata veriyor mu).
 //   --oyna:     bu bölümler gerçek zamanlı oynatılır, kazanma ekranı beklenir.
@@ -122,7 +122,7 @@ async function shot(name) {
           if (!m) { out.push({ id: l.id, i, err: 'çözüm yok' }); return; }
           mirrors = { ...m }; refresh();
           const ok = pvs.every(r => r.outcome === 'ok');
-          const rh = pvs.every((r, b) => !LV.rhythm || SN.rhythm(VS[b].lv, r, LV.tempo).ok);
+          const rh = rhythmAll(pvs);
           drawGame(performance.now(), 0.016);                    // çizim hata vermemeli
           out.push({ id: l.id, i, ok, rh, used: used(), par: LV.par, stars: ok ? 1 + (rh ? 1 : 0) + (used() <= LV.par ? 1 : 0) : 0 });
         } catch (e) { out.push({ id: l.id, i, err: String(e && e.stack || e) }); }
@@ -146,6 +146,18 @@ async function shot(name) {
       const w = await ev(`win ? { stars: win.stars, st: win.st } : { banner: banner && banner.msg, mode }`);
       console.log(`Oynatma ${r.i + 1} ${id}: ${w.stars ? w.stars + '★' : 'KAZANILMADI ' + JSON.stringify(w)}`);
       if (w.stars) await shot(`kazan-${id}`);
+    }
+  }
+
+  // ---- oynatma ortasından ekran görüntüleri: --ara pr-1,pr-3 → oynatmanın %25, %50, %75'inde ----
+  const mid = arg('--ara');
+  if (mid && solFile) {
+    const sols = JSON.parse(fs.readFileSync(solFile, 'utf8'));
+    for (const id of mid.split(',')) {
+      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null; mirrors = ${JSON.stringify(sols[id])}; refresh(); startRun(); return { end: run.end }; })()`);
+      let prev = 0;
+      for (const f of [0.25, 0.5, 0.75]) { await sleep((r.end * f - prev) * 1000); prev = r.end * f; await shot(`ara-${id}-${Math.round(f * 100)}`); }
+      await sleep((r.end - prev) * 1000 + 1200);
     }
   }
 

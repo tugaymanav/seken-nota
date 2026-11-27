@@ -301,6 +301,25 @@
     } });
   SONG.ent.phrases.AB = cat(SONG.ent.phrases.A, SONG.ent.phrases.B);
 
+  // ======== PRİZMA (The Entertainer'dan sonra) ========
+  // Tek top yola çıkar, prizmada ikiye ayrılır: altın top ayrıldıktan sonra girer (delay > 0).
+  // A, B, D: altın top birkaç nota sonra üstten üçlü armoniyle katılır. C, E: kanon (round).
+  add({ id: 'prizma', title: 'Prism', tempo: 100, order: ['A', 'B', 'C', 'D', 'E'],
+    phrases: {
+      A: SONG.star.phrases.A,
+      B: line('Mi Re Do Re Mi Mi Mi:2'),
+      C: SONG.mice.phrases.AB,
+      D: line('Mi Mi Fa Sol Sol Fa Mi Re'),
+      E: cat(SONG.fj.phrases.A, SONG.fj.phrases.B),
+    },
+    harm: {
+      A: { line: line('Mi Mi Fa Fa Mi:2'), delay: 2 },
+      B: { line: line('Mi Fa Sol Sol Sol:2'), delay: 2 },
+      C: { line: SONG.mice.phrases.AB, delay: 4 },
+      D: { line: line('La Si Si La Sol Sol'), delay: 2 },
+      E: { line: SONG.fj.phrases.A, delay: 8 },
+    } });
+
   // Ödül eşliğinin ölçüsü (bölümleri etkilemez). Verilmeyen şarkılar 4/4, ön vuruşsuz.
   //   meter: ölçüdeki vuruş (cümle birimiyle; Row 6/8 sekizlik, Für Elise 3/8 = 1.5 dörtlük)
   //   pickup: ilk güçlü vuruştan önceki ön vuruş · pick: cümleye özel ön vuruş
@@ -661,6 +680,21 @@
         gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 2802, tries: 150000 } }),
     L({ id: 'en-3', song: 'ent', phrase: 'AB', title: 'The Entertainer', intro: ['The whole theme!', 'Eighteen notes, no spares.'],
         gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 2803, tries: 200000, pool: 15 } }),
+
+    // ---- 29. Prizma: tek top ikiye ayrılır (prism: altın top prizmada doğar, giriş vuruşu yola bağlı) ----
+    L({ id: 'pr-1', song: 'prizma', phrase: 'A', title: 'Split', isNew: true,
+        intro: ['New: the prism! The white ball', 'splits in two as it passes through:', 'white rolls straight on, gold turns', "off along the prism's slant."],
+        gen: { prism: true, prismGap: [1, 3], cross: 0.5, minShare: 0, turnsEach: [1, 2], rows: 7, cols: 7, turns: [2, 4], par: 3, decoys: 3, walls: 1, spread: 0.7, lead: [1, 3], seed: 2901 } }),
+    L({ id: 'pr-2', song: 'prizma', phrase: 'B', title: 'Rainbow', isNew: true,
+        intro: ['Gold joins on the 3rd note.', 'The split decides when it starts:', 'route white so the prism comes', 'at just the right moment.'],
+        gen: { prism: true, prismGap: [1, 4], cross: 0.5, minShare: 1, turnsEach: [1, 3], rows: 7, cols: 7, turns: [3, 5], par: 4, decoys: 4, walls: 1, spread: 0.75, lead: [1, 4], seed: 2902, tries: 80000 } }),
+    L({ id: 'pr-3', song: 'prizma', phrase: 'C', title: 'Prism Round', isNew: true,
+        intro: ['A round from one ball!', 'Gold sings Three Blind Mice', 'again, one line (4 beats) behind.'],
+        gen: { prism: true, prismGap: [1, 5], cross: 0.6, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [3, 6], par: 4, decoys: 5, walls: 2, spread: 0.75, lead: [1, 4], seed: 2903, tries: 100000 } }),
+    L({ id: 'pr-4', song: 'prizma', phrase: 'D', title: 'Joyful Light', intro: ['Ode to Joy, harmony from the', 'third note. A fixed mirror helps,', 'or tricks.'],
+        gen: { prism: true, prismGap: [1, 4], cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [4, 6], par: 5, decoys: 5, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 2904, tries: 120000 } }),
+    L({ id: 'pr-5', song: 'prizma', phrase: 'E', title: 'Spectrum', intro: ['Finale: Are You Sleeping as a round.', 'Gold enters 8 beats after white.'],
+        gen: { prism: true, prismGap: [1, 14], cross: 0.7, minShare: 1, turnsEach: [2, 4], rows: 9, cols: 9, turns: [4, 7], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.8, lead: [1, 4], seed: 2905, tries: 150000 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];

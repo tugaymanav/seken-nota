@@ -1,6 +1,7 @@
 // Ortak çözücü: bir bölümün (verilen ayna sınırına kadar) tüm çözümlerini bulur.
 // Ritim puanlanan bölümlerde ritmi tutturamayan yollar erkenden budanır, yani bulunanlar
 // hep ritmi doğru (3★'a aday) çözümlerdir. Ritimsiz bölümlerde tüm bitiren yollar sayılır.
+// Prizmalı bölümde altın top, beyazın prizmada ayrıldığı yerden doğar ve kanona tam vuruşunda girmeli.
 // Çok toplu bölümlerde (lv.parts) toplar sırayla benzetilir: aynalar ortak olduğundan 1. topun
 // yolundaki kararlar 2. topun yolunu da etkiler; tüm toplar bitirirse çözüm sayılır.
 const SN = require('./core.js');
@@ -12,9 +13,16 @@ function solveLevel(lv, maxMirrors = lv.mirrors, cap = 20000) {
   const all = [];
   (function rec(mirrors, decided, used) {
     if (all.length >= cap) return;
-    let last = null;
+    let last = null, white = null;
     for (const v of vs) {
-      const res = SN.simulate(v.lv, v.g, mirrors, { decided, prune: v.prune });
+      let res;
+      if (v.prism) {                                      // prizma: altın top beyazın ayrıldığı yerden doğar
+        const t0 = white.split ? white.split.t : 0, want = white.hits[0].t + lv.parts[1].delay - t0;
+        const base = v.prune;                                // giriş vuruşu: ilk notası tam want adımında
+        const prune = (hits, t) => (hits.length ? hits[0].t !== want : t >= want) || (base ? base(hits, t) : false);
+        res = SN.simPrism(v, g, white, mirrors, { decided, prune });
+        if (res.outcome === 'nosplit') return;
+      } else res = SN.simulate(v.lv, v.g, mirrors, { decided, prune: v.prune });
       if (res.pruned) return;
       if (res.undecided) {
         const k = res.undecided;
@@ -26,6 +34,8 @@ function solveLevel(lv, maxMirrors = lv.mirrors, cap = 20000) {
       if (res.outcome !== 'ok') return;
       if (v.lv.bpm) { if (SN.bestBpm(v.lv, res) === null) return; }
       else if (v.lv.rhythm && !SN.rhythm(v.lv, res, v.lv.tempo).ok) return;
+      if (v.prism && SN.entryOff(lv, white, res) !== 0) return;
+      if (!white) white = res;
       last = res;
     }
     const bpm = lv.bpm ? SN.bestBpm(lv, last) : lv.tempo;

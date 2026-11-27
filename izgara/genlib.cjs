@@ -39,15 +39,16 @@ function bounceIndex(notes, T) {
 // st0 (çok toplu): önceki topların kare durumları; yeni top onlarla aynı kurallara uyar
 // (ortak kareden aynı ayna davranışıyla ve aynı nota rolüyle geçer). shared: diğer topun
 // karelerine kaç kez girildi (topların etkileşimi).
-function walkCross(spec, R, C, pathLen, T, notes, want, rng, st0, ball = 0) {
+// fixed (prizma): {r, c, d} altın top bu kareden bu yönle doğar (kare beyazın durumunda zaten var)
+function walkCross(spec, R, C, pathLen, T, notes, want, rng, st0, ball = 0, fixed = null) {
   const noteAt = {}; T.forEach((t, i) => { noteAt[t] = notes[i]; });
   const K = (r, c) => r + ',' + c;
-  let start = { r: Math.floor(rng() * R), c: Math.floor(rng() * C) };
-  for (let i = 0; st0 && st0.has(K(start.r, start.c)) && i < 30; i++) start = { r: Math.floor(rng() * R), c: Math.floor(rng() * C) };
-  if (st0 && st0.has(K(start.r, start.c))) return null;
-  let d = pick(rng, DIRS);
+  let start = fixed ? { r: fixed.r, c: fixed.c } : { r: Math.floor(rng() * R), c: Math.floor(rng() * C) };
+  for (let i = 0; !fixed && st0 && st0.has(K(start.r, start.c)) && i < 30; i++) start = { r: Math.floor(rng() * R), c: Math.floor(rng() * C) };
+  if (!fixed && st0 && st0.has(K(start.r, start.c))) return null;
+  let d = fixed ? fixed.d : pick(rng, DIRS);
   const st = st0 || new Map();
-  st.set(K(start.r, start.c), { m: null, note: null, b: ball, start: true });
+  if (!fixed) st.set(K(start.r, start.c), { m: null, note: null, b: ball, start: true });
   const cells = [start], turns = [];
   let revisits = 0, shared = 0, again = false;
   const seen = e => { const cur = cells[cells.length - 1]; return st.has(K(cur.r + e[1], cur.c + e[0])) ? 1 : 0; };
@@ -89,18 +90,44 @@ function walkCross(spec, R, C, pathLen, T, notes, want, rng, st0, ball = 0) {
 
 // İki Ses: iki top, ortak aynalar. 1. topun yolu çizilir, 2. top onun kare durumlarına uyarak
 // yürür; spec.minShare: 2. topun 1.'nin karelerinden en az kaç kez geçmesi gerektiği.
+// Prizmanın yeri: beyazın ilk kez girdiği, notasız, düz geçtiği bir kare; altın topun ilk notasından
+// en az spec.prismGap[0] (varsayılan 1) adım önce. Altın top prizmanın eğimine göre sapar.
+function pickSplit(w, gFirst, spec, rng) {
+  const K = (r, c) => r + ',' + c, firstAt = new Map(), gap = spec.prismGap || [1, 99];
+  w.cells.forEach((p, i) => { if (!firstAt.has(K(p.r, p.c))) firstAt.set(K(p.r, p.c), i); });
+  const cand = [];
+  for (let s = 1; s + 1 < w.cells.length; s++) {
+    const a = w.cells[s - 1], p = w.cells[s], n = w.cells[s + 1], key = K(p.r, p.c), e = w.st.get(key);
+    if (firstAt.get(key) !== s || !e || e.note || e.m || e.start) continue;
+    if (n.r - p.r !== p.r - a.r || n.c - p.c !== p.c - a.c) continue;   // düz geçiş
+    if (gFirst - s < gap[0] || gFirst - s > gap[1]) continue;
+    cand.push({ s, r: p.r, c: p.c, d: [p.c - a.c, p.r - a.r] });
+  }
+  if (!cand.length) return null;
+  const x = pick(rng, cand), m = rng() < 0.5 ? '/' : '\\';
+  return { ...x, m, gd: SN.turn(x.d[0], x.d[1], m) };
+}
 const START2 = { '1,0': 'E', '-1,0': 'W', '0,-1': 'N', '0,1': 'S' };
 function buildMulti(lv, spec, palette, rng) {
   const R = spec.rows, C = spec.cols, L0 = spec.lead || [1, 3];
   const walks = [];
   let st = null;
+  let prism = null;                                      // spec.prism: altın top beyazın yolundaki prizmada doğar
   for (let b = 0; b < lv.parts.length; b++) {
     const p = lv.parts[b];
-    const T = [L0[0] + Math.floor(rng() * (L0[1] - L0[0] + 1))];
+    let T = [L0[0] + Math.floor(rng() * (L0[1] - L0[0] + 1))];
+    if (spec.prism && b) T = [walks[0].T[0] + p.delay];   // giriş vuruşu beyazın ilk notasına göre sabit
     for (let i = 1; i < p.notes.length; i++) T.push(T[i - 1] + p.beats[i - 1]);
     const tr = spec.turnsEach || [1, 3];
     const want = tr[0] + Math.floor(rng() * (tr[1] - tr[0] + 1));
-    const w = walkCross(spec, R, C, T[T.length - 1], T, p.notes, want, rng, st, b);
+    let fixed = null;
+    if (spec.prism && b) {
+      prism = pickSplit(walks[0], T[0], spec, rng);
+      if (!prism) return null;
+      fixed = { r: prism.r, c: prism.c, d: prism.gd };
+      T = T.map(x => x - prism.s);                         // altın topun saati doğuşundan başlar
+    }
+    const w = walkCross(spec, R, C, T[T.length - 1], T, p.notes, want, rng, st, b, fixed);
     if (!w) return null;
     w.T = T; walks.push(w); st = w.st;
   }
@@ -118,7 +145,8 @@ function buildMulti(lv, spec, palette, rng) {
   const free = (r, c) => r >= 0 && c >= 0 && r < R && c < C && grid[r][c] === '.' && !vis.has(r + ',' + c);
   walks.forEach((w, b) => {
     const a = w.cells[0], n1 = w.cells[1], key = `${n1.c - a.c},${n1.r - a.r}`;
-    grid[a.r][a.c] = (b ? START2 : START)[key];
+    if (prism && b) grid[a.r][a.c] = prism.m === '/' ? 'P' : 'Q';
+    else grid[a.r][a.c] = (b ? START2 : START)[key];
   });
   for (let b = 0; b < walks.length; b++) {
     const w = walks[b], p = lv.parts[b];
@@ -256,8 +284,10 @@ function evaluate(lv, cand) {
   const test = { ...lv, map: cand.map };
   const g = SN.parse(test);
   const used = Object.keys(cand.intended).length;
-  for (const v of SN.views(test, g)) {                  // her top amaçlanan yolla melodisini çalmalı
-    const res = SN.simulate(v.lv, v.g, cand.intended);
+  const vs = SN.views(test, g), all = SN.simAll(vs, cand.intended);
+  if (vs[1] && vs[1].prism && SN.entryOff(test, all[0], all[1]) !== 0) return null;
+  for (let b = 0; b < vs.length; b++) {                  // her top amaçlanan yolla melodisini çalmalı
+    const v = vs[b], res = all[b];
     if (res.outcome !== 'ok') return null;
     const bpm = test.bpm ? SN.bestBpm(v.lv, res) : test.tempo;
     if (bpm === null || !SN.rhythm(v.lv, res, bpm).ok) return null;
