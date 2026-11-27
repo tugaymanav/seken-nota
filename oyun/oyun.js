@@ -515,6 +515,64 @@ function roundIcon(x, y, r, label, fn, col = '#ffffff18') {
 
 // ================= BÖLÜM =================
 let li = 0, LV = null, G = null, mirrors = {}, placedAt = {}, pv = null;
+// ---- Jokerler: 💡 ayna ipucu (çözümdeki bir aynayı doğru yere kilitli koyar), 🔑 tam çözüm (hepsini koyar).
+// Çözümler cozumler.js'te (cozum-yaz.cjs üretir). Joker kullanılan girişte yıldızlar gri (sıralamaya girmez).
+// Stok save.jokers; başta 3 💡 + 1 🔑, şarkı bitince +1 💡, ödüllü reklam +1 💡, paket $0.99 (prototip: ödeme yok).
+const SOLS = window.SN_SOLS || {};
+let hinted = {}, jokerUsed = false, jokerPanel = null;
+const jokers = () => (save.jokers = save.jokers || { hint: 3, solve: 1 });
+const jokerCount = k => (ALL_OPEN ? Infinity : jokers()[k]);
+const jokerTake = k => { if (!ALL_OPEN) jokers()[k]--; jokerUsed = true; persist(); };
+function useHint() {
+  const sol = SOLS[LV.id]; if (!sol) { showBanner('No hint for this level', MUTED); return false; }
+  const need = Object.keys(sol).filter(k => mirrors[k] !== sol[k]);
+  const extra = Object.keys(mirrors).filter(k => sol[k] !== mirrors[k]);
+  if (!need.length && !extra.length) { showBanner('Already solved · press ▶', '#8ce99a'); return false; }
+  jokerTake('hint');
+  if (!need.length) { extra.forEach(k => delete mirrors[k]); showBanner('💡 Removed the extra mirrors', GOLD); }
+  else {
+    const k = need[0];                                       // yol sırasıyla ilk eksik ayna
+    if (!mirrors[k] && used() >= LV.mirrors && extra.length) delete mirrors[extra.find(e => e !== k) || extra[0]];
+    mirrors[k] = sol[k]; hinted[k] = true; placedAt[k] = performance.now();
+    const [r, c] = k.split(',').map(Number); burst(cx(c), cy(r), GOLD, 18, 180);
+    showBanner('💡 One mirror placed · it is locked', GOLD);
+  }
+  win = null; lastRun = null; refresh(); playStar(1); return true;
+}
+function useSolve() {
+  const sol = SOLS[LV.id]; if (!sol) { showBanner('No solution for this level', MUTED); return false; }
+  jokerTake('solve');
+  mirrors = { ...sol }; hinted = {}; Object.keys(sol).forEach(k => { hinted[k] = true; placedAt[k] = performance.now(); });
+  win = null; lastRun = null; refresh(); playStar(2); showBanner('🔑 Full solution · press ▶', GOLD);
+  return true;
+}
+function drawJokerPanel(now) {
+  const k = back((now - jokerPanel.at) / 350), w = 330, h = 380, x = (W - w) / 2, y = 190 + (1 - k) * 40;
+  ctx.fillStyle = 'rgba(8,6,20,0.75)'; ctx.fillRect(0, 0, W, H);
+  rr(x, y + 6, w, h, 26); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+  rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
+  text('Jokers', W / 2, y + 44, 24, TEXT, 800);
+  text('Stars for this try turn grey', W / 2, y + 68, 12, MUTED, 600);
+  modal(() => { jokerPanel = null; });
+  const row = (yy, icon, name, sub, key, fn) => {
+    const n = jokerCount(key), ok = n > 0;
+    rr(x + 18, yy, w - 36, 64, 18); ctx.fillStyle = ok ? '#3a3270' : '#2a2450'; ctx.fill();
+    text(icon, x + 50, yy + 42, 26, TEXT, 500);
+    text(name, x + 80, yy + 28, 16, ok ? TEXT : MUTED, 700, 'left');
+    text(sub, x + 80, yy + 48, 12, MUTED, 600, 'left');
+    rr(x + w - 70, yy + 18, 36, 28, 14); ctx.fillStyle = ok ? GOLD : '#4d4778'; ctx.fill();
+    text(n === Infinity ? '∞' : String(n), x + w - 52, yy + 38, 15, '#1b1530', 800);
+    region(x + 18, yy, w - 36, 64, () => { if (!ok) { playClick(); return; } if (fn()) jokerPanel = null; });
+  };
+  row(y + 88, '💡', 'Mirror hint', 'One mirror in the right spot', 'hint', useHint);
+  row(y + 162, '🔑', 'Full solution', 'Places every mirror', 'solve', useSolve);
+  // stok: ödüllü reklam ve paket (prototip)
+  rr(x + 18, y + 246, w - 36, 44, 22); ctx.fillStyle = '#ffffff12'; ctx.fill();
+  text('📺 Watch an ad: +1 💡', W / 2, y + 274, 15, '#cfc9f2', 700);
+  region(x + 18, y + 246, w - 36, 44, () => { jokers().hint++; persist(); playPop(); showBanner('+1 💡 (prototype: no real ad)', GOLD); });
+  bigButton(x + 18, y + 302, w - 36, 52, '5 💡 + 2 🔑 · $0.99', GOLD);
+  region(x + 18, y + 302, w - 36, 52, () => { jokers().hint += 5; jokers().solve += 2; persist(); playStar(2); showBanner('Joker pack added (prototype: no payment)', GOLD); });
+}
 let mode = 'edit', run = null, win = null, banner = null, intro = null, listen = null;
 let flashes = {}, shake = 0, cs = 60, ox = 0, oy = 0, enterAt = 0;
 const used = () => Object.keys(mirrors).length;
@@ -557,7 +615,7 @@ const rhythmAll = rs => rs.every((r, b) => !LV.rhythm || SN.rhythm(VS[b].lv, r, 
 
 function startLevel(i) {
   scene = 'game'; li = i; LV = LEVELS[i]; G = SN.parse(LV); VS = SN.views(LV, G);
-  mirrors = {}; placedAt = {}; tries = 0;          // yalnızca sabit (gri) aynalar başta yerinde
+  mirrors = {}; placedAt = {}; tries = 0; hinted = {}; jokerUsed = false; jokerPanel = null;          // yalnızca sabit (gri) aynalar başta yerinde
   mode = 'edit'; run = null; win = null; banner = null; listen = null; flashes = {}; parts = [];
   cs = Math.floor(Math.min(66, (W - 40) / G.cols, (H - 190 - 170) / G.rows));
   ox = Math.round((W - cs * G.cols) / 2); oy = 186 + Math.round(((H - 190 - 170) - cs * G.rows) / 2);
@@ -592,6 +650,7 @@ function tapCell(r, c) {
     else playClick();
     return;
   }
+  if (hinted[r + ',' + c]) { showBanner('Hint mirrors are locked', GOLD); return; }
   if (!SN.placeable(G, r, c)) { if (G.cells[r][c].fixed) showBanner('This mirror is fixed', MUTED); return; }
   const k = r + ',' + c, m = mirrors[k];
   if (!m) {
@@ -651,12 +710,13 @@ function finishRun() {
   if (res.outcome === 'ok') {
     const q = q0, u = used();
     // sisli bölüm: yıldızlar bu girişteki deneme sayısından; ilk çözümün deneme sayısı ayrıca saklanır (sıralama için)
-    const assisted = !!save.assisted[akey()], book = earMode ? save.ear : save.best;
+    const assisted = !!save.assisted[akey()] || jokerUsed, book = earMode ? save.ear : save.best;
     const wasDone = songDone(LV.song), wasBadge = songEarDone(LV.song), old = book[LV.id], first = !old;
     const st = LV.fog ? [true, tries <= 3, tries === 1] : [true, !LV.rhythm || q.ok, u <= LV.par];
     if (LV.fog && first && !assisted && !earMode) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
     const stars = st.filter(Boolean).length, wasOpen = INSTRUMENTS.filter(soundOpen);
-    if (!old || stars > old.stars || (old.assisted && !assisted)) { book[LV.id] = { stars, fog: !!LV.fog, assisted }; }
+    if (!old || (old.assisted && !assisted) || (stars > old.stars && (assisted === !!old.assisted))) { book[LV.id] = { stars, fog: !!LV.fog, assisted }; }
+    if (!wasDone && songDone(LV.song) && !ALL_OPEN) jokers().hint++;
     persist();
     const newSounds = INSTRUMENTS.filter(it => soundOpen(it) && !wasOpen.includes(it));   // yıldızla yeni açılan sesler
     win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), badge: earMode && !wasBadge && songEarDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0, newSounds };
@@ -706,6 +766,7 @@ function pathPoints(steps, upto = steps.length - 1) {
 function polyline(pts) { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); }
 
 function drawMirror(r, c, m, now, fixed) {
+  if (!fixed && hinted[r + ',' + c]) { circle(cx(c), cy(r), cs * 0.42); ctx.fillStyle = '#ffd43b26'; ctx.fill(); ctx.strokeStyle = '#ffd43b88'; ctx.lineWidth = 2; ctx.stroke(); }
   const k = r + ',' + c, pa = placedAt[k], s = pa ? back((now - pa) / 260) : 1;
   const x = cx(c), y = cy(r), L = cs * 0.34 * s;
   const [ax, ay, bx, by] = m === '/' ? [-L, L, L, -L] : m === '\\' ? [-L, -L, L, L] : m === '|' ? [0, -L * 1.25, 0, L * 1.25] : [-L * 1.25, 0, L * 1.25, 0];
@@ -760,6 +821,11 @@ function drawGame(now, dt) {
 
   // ---- üst çubuk ----
   roundIcon(34, 38, 18, '‹', () => { silence(); go(toMap); });
+  if (mode !== 'play') {
+    roundIcon(78, 38, 18, '💡', () => { playPop(); jokerPanel = { at: performance.now() }; }, jokerUsed ? '#ffd43b44' : '#ffffff18');
+    const jn = jokerCount('hint') + jokerCount('solve');
+    circle(92, 24, 8); ctx.fillStyle = jn ? GOLD : '#4d4778'; ctx.fill(); text(jn === Infinity ? '∞' : String(Math.min(99, jn)), 92, 28, 10, '#1b1530', 800);
+  }
   text(LV.title, W / 2, 36, 20, TEXT, 800);
   text(`${earMode ? '👂 ' : ''}${SONG[LV.song].title} · Level ${levelNo(li)}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
   // ayna sayacı
@@ -883,7 +949,7 @@ function drawGame(now, dt) {
     smallButton(124, byy, 28, '👂', (hearOn ? 'Hear: on' : 'Hear') + (hearsLeft < Infinity ? ` · ${hearsLeft}` : ''), () => { hearOn = !hearOn; playClick(); }, playing);
     if (hearOn && !playing) { circle(124, byy, 32); ctx.strokeStyle = '#8ce99a'; ctx.lineWidth = 3; ctx.stroke(); }
   } else smallButton(80, byy, 30, '🎧', 'Listen', () => playTarget(), playing);
-  smallButton(W - 80, byy, 30, '↺', 'Clear', () => { if (!used()) return; mirrors = {}; placedAt = {}; refresh(); playClick(); }, playing);
+  smallButton(W - 80, byy, 30, '↺', 'Clear', () => { if (used() <= Object.keys(hinted).length) return; const keep = {}; Object.keys(hinted).forEach(k => keep[k] = mirrors[k]); mirrors = keep; placedAt = {}; refresh(); playClick(); }, playing);
   // oynat
   const ready = !playing && !fog && !ear && pvs.every(r => r.outcome === 'ok'), pul = ready ? 1 + Math.sin(now / 160) * 0.04 : 1;
   ctx.save(); ctx.translate(W / 2, byy); ctx.scale(pul, pul);
@@ -904,6 +970,7 @@ function drawGame(now, dt) {
   // öğretici el (1. bölüm)
   if (li === 0 && !earMode && !playing && !win && !intro) drawTutorial(now);
 
+  if (jokerPanel && !win && !intro) drawJokerPanel(now);
   if (intro) drawIntro(now);
   if (win) drawWin(now);
 }
@@ -1196,7 +1263,7 @@ function drawWin(now) {
   const w = 350, h = 430, x = (W - w) / 2, y = 150 + (1 - k) * 80;
   rr(x, y + 6, w, h, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x, y, w, h, 28); ctx.fillStyle = '#251f4d'; ctx.fill();
-  text(win.stars === 3 ? (earMode ? 'Golden ear!' : 'Flawless!') : win.record ? 'New record!' : 'Well done!', W / 2, y + 52, 32, TEXT, 800);
+  text(win.assisted && jokerUsed ? 'Solved!' : win.stars === 3 ? (earMode ? 'Golden ear!' : 'Flawless!') : win.record ? 'New record!' : 'Well done!', W / 2, y + 52, 32, TEXT, 800);
   if (earMode) text('👂 Ear mode', W / 2, y + 174, 13, '#8ce99a', 700);
   // yıldızlar sırayla
   const labels = LV.fog ? ['Tune complete', 'Within 3 tries', 'First try'] : ['Tune complete', 'Perfect rhythm', `At most ${LV.par} mirrors`];
@@ -1217,10 +1284,12 @@ function drawWin(now) {
     ctx.globalAlpha = 1;
   });
   let tip = '';
-  if (LV.fog) tip = win.assisted ? '👁 Solved with preview · not ranked' : win.stars === 3 ? `Solved on try ${win.tries}!` : `Try ${win.tries} · re-enter the level to reset the count`;
+  if (jokerUsed) tip = '💡 Joker used · grey stars, not ranked';
+  else if (LV.fog) tip = win.assisted ? '👁 Solved with preview · not ranked' : win.stars === 3 ? `Solved on try ${win.tries}!` : `Try ${win.tries} · re-enter the level to reset the count`;
   else if (!win.st[1]) tip = rhythmTip(win.q, win.res, win.lvv);
   else if (!win.st[2]) tip = `You used ${win.u} mirrors · ${LV.par} is enough`;
   if (tip) text(tip, W / 2, y + 312, 13, '#ffd8a8', 600);
+  if (win.songJustDone && !earMode && t > 1.2) text('🎁 +1 💡 hint joker', W / 2, y + 268, 14, '#8ce99a', 800);
   if (win.badge && t > 1.2) text(`🏅 Golden Ear badge: ${SONG[LV.song].title}`, W / 2, y + 268, 14, GOLD, 800);
   if (win.newSounds.length && t > 1.5) text(`🔓 New sound: ${win.newSounds.map(it => it.icon + ' ' + it.name).join(', ')}`, W / 2, y + (tip ? 290 : 312), 14, '#8ce99a', 700);
   drawParts(DT);
@@ -1408,6 +1477,6 @@ function frame(now) {
   drawFade(now);
   requestAnimationFrame(frame);
 }
-window.__sn = { startLevel, tapCell, startRun, get scene() { return scene; }, get win() { return win; }, get mode() { return mode; }, get preview() { return pv; }, get save() { return save; }, get mirrors() { return mirrors; }, go, startReward, setEar(v) { earMode = !!v; }, setHear(v) { hearOn = !!v; } };
+window.__sn = { startLevel, tapCell, startRun, get scene() { return scene; }, get win() { return win; }, get mode() { return mode; }, get preview() { return pv; }, get save() { return save; }, get mirrors() { return mirrors; }, go, startReward, setEar(v) { earMode = !!v; }, setHear(v) { hearOn = !!v; }, useHint, useSolve, get hinted() { return hinted; } };
 resize();
 requestAnimationFrame(frame);

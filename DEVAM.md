@@ -15,6 +15,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - Kök dizindeki `index.html` ve `game.js`: ilk fizik prototipi (artık kullanılmıyor).
 
 ## Araçlar
+- `node oyun/cozum-yaz.cjs [id ...]`: joker çözümlerini `cozumler.js`'e yazar (harita değişince çalıştır).
 - `node oyun/check.cjs`: her bölümün 3★ ile çözülebildiğini doğrular. Değişiklikten sonra mutlaka çalıştır.
 - `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
 - Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
@@ -132,6 +133,16 @@ Keman (karşı ezgi), çello (bas) ve flüt (üst ses) partileriyle 59 enstrüma
 - Koro sesi: tiz notalar ilk biçimleyiciye (700 Hz) oturup çok yükseliyordu; frekansa göre kısılıyor. Tepe 0.37–0.48.
 - Test `--kulak` artık rozet, altın düzen, Kulak Ustası eşikleri, sınırlı dinleme ve ek-1..6 çözümlerini de dener (json'da v2, pr-1, star bölümleri ve ek-1..6 olmalı).
 
+## Jokerler (27 Kasım 2026)
+- Bölümde üst çubukta 💡 düğmesi (rozet: toplam joker) → joker paneli:
+  - **💡 Mirror hint:** çözümdeki ilk eksik aynayı doğru yere koyar, altın halkalı ve **kilitli** (dokununca kalkmaz, Clear da tutar). Ayna sınırı doluysa yanlış bir aynayı kaldırır. Bütün doğru aynalar yerindeyse fazlalıkları kaldırır.
+  - **🔑 Full solution:** bütün çözüm aynalarını kilitli koyar.
+- Joker kullanılan girişte yıldızlar **gri** (`assisted`), kazanma başlığı "Solved!", ipucu "Joker used · grey stars, not ranked". Temiz (renkli) kayıt jokerli daha çok yıldızla ezilmez; jokersiz çözüm gri kaydı her zaman ezer. Kulak modunda da çalışır.
+- Stok `save.jokers`: başta 3 💡 + 1 🔑; bir şarkı ilk kez bitince +1 💡; panelde "📺 Watch an ad: +1 💡" ve "5 💡 + 2 🔑 · $0.99" (prototip: reklam ve ödeme yok). Test modunda (`?all`) sınırsız.
+- Çözümler `oyun/cozumler.js` (`window.SN_SOLS`), `node oyun/cozum-yaz.cjs [id ...]` üretir (tamamı 10+ dk). **Harita yeniden üretilince (uret.cjs) o bölüm için cozum-yaz.cjs'i de çalıştır**, yoksa ipucu eski haritanın aynasını koyar.
+- Test: `node oyun/tarayici-test.cjs <çıktı> --joker` (v2: panel, ipucu, kilit, tam çözüm, gri yıldız, temiz kaydın korunması).
+- Karar bekleyen: gri yıldızlar ses kilitlerine sayılıyor (şu an sayılıyor); joker fiyatları ve şarkı başı ödül miktarı.
+
 ## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
 Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.
 
@@ -161,6 +172,7 @@ Kullanıcının fikirleri:
 - Bonus ritim bölümleri: şarkı çalarken oyuncu ritme tıklayarak eşlik eder, isabete göre puan/para kazanır. Notlar: zamanlama AC saatiyle ölçülür (Mükemmel ±50 ms, İyi ±100 ms); kulaklık/telefon gecikmesi için kalibrasyon ekranı gerekir (`AudioContext.outputLatency` + "vuruşa dokun" ayarı). Zorluk: vuruş (kolay), 2. ve 4. vuruşa alkış (orta), melodinin ritmi (zor). Oyunun kimliğine uygun görsel: top aynalara doğru gider, dokununca seker. Oyunda henüz para yok; ne işe yarayacağı (enstrüman, tema, ipucu) birlikte tasarlanmalı.
 
 ## Sıradaki adım
+- **Jokerleri dene:** 💡 ipucunun koyduğu ayna yeterince yardımcı mı, stok ve kazanma hızı (başta 3+1, şarkı başı +1 💡) dengeli mi?
 - **Kulak ödüllerini dene:** yeni 4 sesin tınısı, altın düzen (arp + bas) kulağa nasıl geliyor, Kulak Ustası eşikleri ve dinleme sınırları uygun mu? Test için `?all` her şeyi açar.
 - **Kulak modunu dene:** haritada 👂 → bitirdiğin bir bölüm. Zorluk doğru mu (Twinkle gibi kısa cümlelerde kolay, uzunlarda çok mu zor)? 👂 Hear aracı anlaşılır mı? Karar bekleyenler Kulak modu bölümünde.
 - **16 yeni şarkıyı dinle (Hear the song):** melodi ya da ritim yanlışı varsa `bolumler.js`'te cümle düzeltilir, ilgili bölümler `uret.cjs` ile yeniden üretilir. Ses kilidi eşikleri (en çok 250) 507 yıldıza göre yeniden düşünülebilir.

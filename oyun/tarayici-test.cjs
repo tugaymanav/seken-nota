@@ -223,6 +223,34 @@ async function shot(name) {
     await ev(`__sn.setEar(false); save.instrument = 'box'; true`);
   }
 
+  // ---- jokerler (--joker): v2'de yanlış ayna + ipucu, kilit, tam çözüm, gri yıldız, temiz kaydın korunması ----
+  if (process.argv.includes('--joker')) {
+    const id = 'v2';
+    const a = await ev(`(() => { save = { best: { v1: { stars: 3 } }, layouts: {}, tries: {}, assisted: {}, ear: {} };
+      const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null;
+      const sol = SN_SOLS['${id}']; if (!sol) return { nosol: true };
+      let wrong = null; for (let r = 0; r < G.rows && !wrong; r++) for (let c = 0; c < G.cols && !wrong; c++) { const k = r + ',' + c; if (!sol[k] && SN.placeable(G, r, c)) wrong = k; }
+      const [wr, wc] = wrong.split(',').map(Number); tapCell(wr, wc);
+      jokerPanel = { at: performance.now() - 1000 }; return { sol, wrong, j0: { ...jokers() } }; })()`);
+    if (a.nosol) { console.log('Joker: v2 çözümü cozumler.js\'te yok'); }
+    else {
+      await sleep(300); await shot('joker-1-panel');
+      const b = await ev(`(() => { jokerPanel = null; useHint(); const k = Object.keys(hinted)[0], before = mirrors[k];
+        const [r, c] = k.split(',').map(Number); tapCell(r, c); return { k, ok: before === SN_SOLS['${id}'][k], locked: mirrors[k] === before, j: { ...jokers() }, used: used() }; })()`);
+      await sleep(300); await shot('joker-2-ipucu');
+      const c = await ev(`(() => { useSolve(); startRun(); return { end: run.end, j: { ...jokers() } }; })()`);
+      await sleep(c.end * 1000 + 1500); await shot('joker-3-kazanma');
+      const d = await ev(`(() => { const w = { win: !!win, assisted: win && win.assisted, stars: win && win.stars, best: save.best['${id}'] };
+        // temiz kayıt varken jokerli giriş onu ezmemeli
+        save.best['${id}'] = { stars: 2, assisted: false }; win = null; startLevel(LEVELS.findIndex(l => l.id === '${id}')); intro = null;
+        useSolve(); startRun(); return { w, end: run.end }; })()`);
+      await sleep(d.end * 1000 + 1500);
+      const e = await ev(`({ best: save.best['${id}'] })`);
+      console.log(`Joker: başta ${JSON.stringify(a.j0)} · ipucu doğru ayna ${b.ok}, kilitli ${b.locked}, ${b.used} ayna, stok ${JSON.stringify(b.j)} · tam çözüm sonrası ${JSON.stringify(c.j)}`);
+      console.log(`  kazandı ${d.w.win}, gri ${d.w.assisted}, yıldız ${d.w.stars}, kayıt ${JSON.stringify(d.w.best)} · temiz 2★ kayıt jokerli 3★ sonrası ${JSON.stringify(e.best)}`);
+    }
+  }
+
   // ---- ses kilitleri ve satın alma (--magaza): temiz kayıtta yalnız 2 ses açık; Harp'a göz at, satın al ----
   if (process.argv.includes('--magaza')) {
     const r = await ev(`(() => {
