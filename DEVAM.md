@@ -10,6 +10,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
   - `bolumler.js`: şarkılar ve bölümler (zorluk eğrisi burada).
   - `haritalar.js`: üretilmiş haritalar (elle düzenleme, `uret.cjs` yazar).
   - `oyun.js`: çizim, ses, sahneler, kayıt (localStorage `sekenNota.dilim.v1`).
+- **Test modu:** `oyun/index.html?all` → tüm bölümler, şarkılar ve sesler açık, başlıkta "TEST MODE" yazar. Kayda yazılmaz (`oyun.js` `ALL_OPEN`); `?all` kaldırılınca normal ilerleme. Bu modda bitirilen bölümler yine kayda geçer.
 - `izgara/`: kurallar (`core.js`), çözücü, harita üretici (`genlib.cjs`), zorluk ölçümü (`zorluk.cjs`). Hem tarayıcı hem Node kullanır.
 - Kök dizindeki `index.html` ve `game.js`: ilk fizik prototipi (artık kullanılmıyor).
 

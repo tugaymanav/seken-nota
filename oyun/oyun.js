@@ -31,7 +31,9 @@ const KEY = 'sekenNota.dilim.v1';
 let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {} }; })();
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 // açık: öncekini bitirdiysen, ya da bu ya da sonraki bir bölümü bitirdiysen (araya yeni bölüm eklenince ilerleme kilitlenmesin)
-const unlocked = i => i === 0 || !!save.best[LEVELS[i - 1].id] || LEVELS.slice(i).some(l => save.best[l.id]);
+// Test modu: index.html?all → tüm bölümler, şarkılar ve sesler açık. Kayda yazılmaz; adresten kaldırınca normale döner.
+const ALL_OPEN = (() => { try { return new URLSearchParams(location.search).has('all'); } catch (e) { return false; } })();
+const unlocked = i => ALL_OPEN || i === 0 || !!save.best[LEVELS[i - 1].id] || LEVELS.slice(i).some(l => save.best[l.id]);
 const totalStars = () => LEVELS.reduce((a, l) => a + (save.best[l.id] ? save.best[l.id].stars : 0), 0);
 
 // ---------- Ses ----------
@@ -76,7 +78,7 @@ const INSTRUMENTS = [
   { id: 'trumpet', name: 'Trumpet', icon: '🎺', stars: 200, price: '$0.99' },
   { id: 'chip', name: '8-bit', icon: '👾', stars: 250, price: '$0.99' },
 ];
-const soundOpen = it => !it.stars || totalStars() >= it.stars || !!(save.owned && save.owned[it.id]);
+const soundOpen = it => ALL_OPEN || !it.stars || totalStars() >= it.stars || !!(save.owned && save.owned[it.id]);
 const instrument = () => { const it = INSTRUMENTS.find(x => x.id === save.instrument); return it && soundOpen(it) ? it : INSTRUMENTS[0]; };
 // zarf: 0'dan vol'e attack'te çıkar, sustain'e iner, rel ile söner; dönen gain'e kaynak bağlanır
 function env(a, t, vol, attack, hold, rel, sustain = 1) {
@@ -342,6 +344,7 @@ function drawTitle(now) {
   region(W / 2 + 50, 650, 70, 46, () => cycleInstrument(1));
   region(W / 2 - 50, 650, 100, 46, () => open ? cycleInstrument(1) : (playPop(), shop = { it: ins, at: performance.now() }));
   text(`${SONGS.length} songs · ${LEVELS.length} levels · prototype`, W / 2, H - 28, 12, '#5d5788', 500);
+  if (ALL_OPEN) text('TEST MODE · everything unlocked', W / 2, H - 46, 12, GOLD, 700);
   if (shop) drawShop(now);
 }
 let browse = null, shop = null;                            // browse: başlıkta göz atılan ses (kilitli olabilir)
@@ -388,7 +391,7 @@ const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa9
   cucaracha: '#ff922b', sailor: '#4dabf7', scarborough: '#a9e34b', goinhome: '#e9c46a', swan: '#e7f5ff', cancan: '#ff6b6b', prelude: '#91a7ff', fifth: '#ff8787' };
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
-const songOpen = si => si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
+const songOpen = si => ALL_OPEN || si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
 let mapSong = 0, mapSlide = 0;
 function currentSong() {                                   // ilk bitmemiş şarkı
   const i = SONGS.findIndex(s => !songDone(s.id));
