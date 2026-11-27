@@ -108,16 +108,27 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 Keman (karşı ezgi), çello (bas) ve flüt (üst ses) partileriyle 59 enstrüman bölümü, harita sekmeleri ve ödülde orkestra yapıldı (commit c3b6ba2). Kullanıcı dinledi: eklenen partiler şarkıların orijinalini çok bozuyordu. Commit geri alındı (fa5d859). Yerine aynı notalar için satın alınabilir/kilidi açılabilir ses seçenekleri geldi (Enstrümanlar bölümüne bak). Kod geri lazım olursa: `git show c3b6ba2`.
 
 ## Oturum: 27 Kasım 2026 (iş)
+- **4. tur (aynı gün):** Repo çekildi (iş bilgisayarından 4 commit). Kulak modu eklendi (yukarıdaki bölüme bak). Tarayıcı testi `--kulak`: v2 ve pr-1 kulak modunda 3★, normal kayıt değişmedi, çalışma hatası yok.
 - Repo çekildi (ev bilgisayarından 3 commit: orkestra denemesi, geri alınması, ses kilitleri). Prizma mekaniği ve 5 bölümlük Prism şarkısı eklendi. check: 107/107 3★. Tarayıcı testi: 107/107 bölüm oyunda 3★, pr-1..5 gerçek zamanlı 3★, Prism ödül çalımı hatasız, ara ekran görüntülerinde altın top prizmada doğuyor ve kanona doğru vuruşta giriyor.
 
 - Aynı gün (2. tur): 5 yeni şarkı, 17 bölüm (toplam 124), hepsi tek 3★ çözümlü. Tam `check.cjs` artık 10 dakikadan uzun sürüyor (çıktıyı `tail`'e bağlama, arka planda çalıştır; yeni bölümlerden en yavaşı sak-2, yaklaşık 40 sn). Tarayıcı testi: 124/124 bölüm oyunda 3★, yeni 17 bölüm gerçek zamanlı 3★, 5 yeni şarkının ödül çalımı hatasız, sil-3 ve can-3 ara görüntülerinde altın top prizmada doğuyor. Haritada 34 şarkı noktası sığıyor ama sınırda; daha fazla şarkı eklenirse nokta satırı küçültülmeli ya da sayfalanmalı.
 
 - Aynı gün (3. tur): 16 şarkı, 45 bölüm daha (toplam 50 şarkı, 169 bölüm). Üretim hızlıydı (en uzunu pre-3, 87 sn). Harita sayfasında şarkı noktaları 30'u geçince iki satır (`oyun.js` harita noktaları). Tarayıcı testi: 169/169 oyunda 3★, yeni 45 bölüm gerçek zamanlı 3★, 16 ödül çalımı hatasız. Küçük not: Happy Birthday ödül eşliğinde ön vuruş C akoruyla başlıyor (G olmalı); gerekirse `chords` sırası ya da akor seçimi ayarlanır.
 
+## Kulak modu (27 Kasım 2026)
+- Haritanın üst çubuğunda 👂 anahtarı (ilk şarkı bitince görünür; test modunda hep). Açıkken yalnız **normal modda bitirilmiş** bölümler oynanır; yıldız sayacı kulak yıldızlarını gösterir.
+- Bölümde: nota kareleri gri ve harfsiz (♪), melodi şeridi gri daireler (ritim ve süre simgeleri görünür), önizleme rozetleri, durum satırı ipuçları ve ▶ nabzı yok. Yol önizlemesi (çizgi) görünür.
+- Alt çubuk: 🎧 Listen, **👂 Hear** (açıkken kareye dokunmak ayna koymaz, yalnız notayı çalar), ▶, ↺.
+- Başarısızlıkta nota adı yok ("Note 3 was the wrong note", ritim ipucu "Note 2 → 3 needs N squares"). Oynatmada parçacıklar nötr renk.
+- Yıldızlar normal kurallarla (sisli bölümde deneme sayısı), ayrı kayıt: `save.ear[id]`. Sis önizleme yardımı ayrı anahtar (`save.assisted['ear:'+id]`). Kazanınca renkler açılır, başlık "Golden ear!"; Next sonraki kulakla oynanabilir bölüme gider; şarkı ödül çalımı tetiklenmez.
+- Kod: `oyun.js` `earMode`, `hearOn`, `earOn()`, `earPlayable()`, `bestOf()`, `akey()`. `earMode` kaydedilmez (sayfa yenilenince kapalı).
+- Test: `node oyun/tarayici-test.cjs <çıktı> --cozumler <json> --kulak` (v2 ve pr-1 çözümleri json'da olmalı): harita, gri bölüm, dinleme, çözüm, kazanma ekranı görüntüleri.
+- Karar bekleyen: kulak yıldızları ses kilitlerine sayılsın mı (şu an saymıyor)? Melodi şeridinde ilk nota (başlangıç) ipucu olarak renkli gösterilsin mi?
+
 ## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
 Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.
 
-**Önerilen sıra:** 1) Kulak modu, 2) Diyez/bemol kapısı. (Prizma 27 Kasım 2026'da yapıldı.)
+**Önerilen sıra:** 1) Diyez/bemol kapısı. (Prizma ve Kulak modu 27 Kasım 2026'da yapıldı.)
 
 Yeni mekanikler (bölüm içi):
 - ~~Prizma (bölücü)~~: yapıldı (29. şarkı, yukarıdaki Prizma bölümüne bak).
@@ -128,7 +139,7 @@ Yeni mekanikler (bölüm içi):
 - Işınlayıcı çifti.
 
 Zorluk seviyeleri (mevcut 102 bölümün üstüne):
-- Kulak modu: renkler ve harfler gizli, kareye dokununca yalnız ses. Yeni harita gerekmez.
+- ~~Kulak modu~~: yapıldı (yukarıdaki Kulak modu bölümüne bak).
 - Kör koşu: yol önizlemesi kapalı; başarana 4. "usta yıldızı".
 - Kolay mod: fazladan ayna, ilk aynanın yeri ipucu.
 
@@ -143,6 +154,7 @@ Kullanıcının fikirleri:
 - Bonus ritim bölümleri: şarkı çalarken oyuncu ritme tıklayarak eşlik eder, isabete göre puan/para kazanır. Notlar: zamanlama AC saatiyle ölçülür (Mükemmel ±50 ms, İyi ±100 ms); kulaklık/telefon gecikmesi için kalibrasyon ekranı gerekir (`AudioContext.outputLatency` + "vuruşa dokun" ayarı). Zorluk: vuruş (kolay), 2. ve 4. vuruşa alkış (orta), melodinin ritmi (zor). Oyunun kimliğine uygun görsel: top aynalara doğru gider, dokununca seker. Oyunda henüz para yok; ne işe yarayacağı (enstrüman, tema, ipucu) birlikte tasarlanmalı.
 
 ## Sıradaki adım
+- **Kulak modunu dene:** haritada 👂 → bitirdiğin bir bölüm. Zorluk doğru mu (Twinkle gibi kısa cümlelerde kolay, uzunlarda çok mu zor)? 👂 Hear aracı anlaşılır mı? Karar bekleyenler Kulak modu bölümünde.
 - **16 yeni şarkıyı dinle (Hear the song):** melodi ya da ritim yanlışı varsa `bolumler.js`'te cümle düzeltilir, ilgili bölümler `uret.cjs` ile yeniden üretilir. Ses kilidi eşikleri (en çok 250) 507 yıldıza göre yeniden düşünülebilir.
 - **Yeni 5 şarkıyı tarayıcıda dinle ve oyna:** Sakura'nın dizisi ve akorları, Silent Night'ın 6/8 ödül eşliği (eşlik oranı 0.37, en yüksek), Turkish March'ın hızı, Canon in D finalinin (can-3) kanonu kulağa iyi geliyor mu?
 - **Prizmayı tarayıcıda oyna:** kural pr-1 tanıtım kartından anlaşılıyor mu? Altın topun giriş vuruşu bulmacası keyifli mi, fazla mı zorlayıcı? Gerekirse giriş farkı daha görünür yapılabilir (ör. melodi şeridinde altın satırın kayması).

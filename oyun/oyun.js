@@ -28,7 +28,7 @@ const GOLD = '#ffd43b', TEXT = '#f1efff', MUTED = '#9d97c7';
 
 // ---------- Kayıt ----------
 const KEY = 'sekenNota.dilim.v1';
-let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {} }; })();
+let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ear: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {}, ear: {} }; })();
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 // açık: öncekini bitirdiysen, ya da bu ya da sonraki bir bölümü bitirdiysen (araya yeni bölüm eklenince ilerleme kilitlenmesin)
 // Test modu: index.html?all → tüm bölümler, şarkılar ve sesler açık. Kayda yazılmaz; adresten kaldırınca normale döner.
@@ -392,7 +392,9 @@ const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa9
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
 const songOpen = si => ALL_OPEN || si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
-let mapSong = 0, mapSlide = 0;
+let mapSong = 0, mapSlide = 0, mapTip = null;
+const showMapTip = msg => { mapTip = { msg, at: performance.now() }; };
+const earStars = () => LEVELS.reduce((a, l) => a + (save.ear[l.id] ? save.ear[l.id].stars : 0), 0);
 function currentSong() {                                   // ilk bitmemiş şarkı
   const i = SONGS.findIndex(s => !songDone(s.id));
   return i < 0 ? SONGS.length - 1 : i;
@@ -418,9 +420,9 @@ function drawMap(now) {
   ctx.beginPath(); pts.forEach(([x, y], i) => {
     if (!i) ctx.moveTo(x, y); else { const [px, py] = pts[i - 1]; ctx.bezierCurveTo(px, py - 60, x, y + 60, x, y); }
   }); ctx.stroke(); ctx.restore();
-  const cur = LEVELS.findIndex((l, i) => unlocked(i) && !save.best[l.id]);
+  const cur = earMode ? LEVELS.findIndex((l, i) => earPlayable(i) && !save.ear[l.id]) : LEVELS.findIndex((l, i) => unlocked(i) && !save.best[l.id]);
   lvls.forEach(({ l, i }, k) => {
-    const [x, y] = pts[k], op = unlocked(i), best = save.best[l.id];
+    const [x, y] = pts[k], op = earMode ? earPlayable(i) : unlocked(i), best = bestOf(l.id);
     const bob = i === cur ? Math.sin(t * 3) * 4 : 0, r = 32;
     if (i === cur) { circle(x, y + bob, r + 10 + Math.sin(t * 3) * 3); ctx.fillStyle = '#ffd43b22'; ctx.fill(); }
     circle(x, y + 6 + bob, r); ctx.fillStyle = op ? shade(best ? GOLD : hue, -0.5) : '#1d1838'; ctx.fill();
@@ -429,7 +431,7 @@ function drawMap(now) {
     else text('🔒', x, y + 8, 20, '#fff', 500);
     text(l.title, x, y + r + (best ? 40 : 22), 12, op ? '#cfc9f2' : '#4d4778', 600);
     if (best) for (let q = 0; q < 3; q++) star(x - 20 + q * 20, y + r + 16, 8, q < best.stars ? (best.assisted ? '#8d88ad' : GOLD) : '#3a3360');
-    if (l.isNew && op && !best) { rr(x + 16, y - r - 6, 44, 18, 9); ctx.fillStyle = GOLD; ctx.fill(); text('NEW', x + 38, y - r + 7, 10, '#1b1530', 800); }
+    if (l.isNew && op && !best && !earMode) { rr(x + 16, y - r - 6, 44, 18, 9); ctx.fillStyle = GOLD; ctx.fill(); text('NEW', x + 38, y - r + 7, 10, '#1b1530', 800); }
     if (op && !fade) region(x - r, y - r, r * 2, r * 2, () => { playPop(); go(() => startLevel(i)); });
     if (i === cur) text('▼', x, y - 48 + Math.sin(t * 4) * 5, 20, GOLD, 800);
   });
@@ -448,8 +450,13 @@ function drawMap(now) {
   // üst çubuk
   roundIcon(36, 39, 18, '‹', () => go(() => { scene = 'title'; }));
   roundIcon(80, 39, 18, instrument().icon, () => cycleInstrument(1, true));   // ses: dokun → sıradaki açık ses
-  rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = '#ffffff12'; ctx.fill();
-  star(W - 84, 39, 10, GOLD); text(`${totalStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700);
+  if (earUnlocked()) {                                       // kulak modu anahtarı
+    roundIcon(124, 39, 18, '👂', () => { earMode = !earMode; playPop(); showMapTip(earMode ? 'Ear mode · replay solved levels without colours' : 'Ear mode off'); }, earMode ? '#2f9e44' : '#ffffff18');
+  }
+  rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = earMode ? '#2f9e4433' : '#ffffff12'; ctx.fill();
+  if (earMode) { text('👂', W - 84, 45, 15, TEXT, 600); text(`${earStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700); }
+  else { star(W - 84, 39, 10, GOLD); text(`${totalStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700); }
+  if (mapTip) { const k = (now - mapTip.at) / 2200; if (k > 1) mapTip = null; else { ctx.globalAlpha = Math.min(1, (1 - k) * 4); rr(40, 176, W - 80, 30, 15); ctx.fillStyle = '#000000aa'; ctx.fill(); text(mapTip.msg, W / 2, 196, 13, '#8ce99a', 700); ctx.globalAlpha = 1; } }
   // şarkılar arası oklar + noktalar
   if (mapSong > 0) roundIcon(34, 420, 22, '‹', () => { mapSong--; mapSlide = -1; playClick(); });
   if (mapSong < SONGS.length - 1) roundIcon(W - 34, 420, 22, '›', () => { mapSong++; mapSlide = 1; playClick(); });
@@ -476,7 +483,17 @@ const used = () => Object.keys(mirrors).length;
 // ---- Sis (Usta Turu): yol yalnızca ilk dönüşe (ayna/sekme) kadar görünür, rozet ve uyarı yok.
 // Her ▶ bir deneme; yıldızlar deneme sayısından. Tam önizleme opsiyonel yardım (ödüllü reklam) → gri yıldız.
 let lastRun = null, tries = 0;                         // tries: bu girişteki deneme sayısı                                   // sisli bölümde son başarısız denemenin yolu
-const fogOn = () => !!LV && !!LV.fog && !save.assisted[LV.id];
+// ---- Kulak modu: bitirilmiş bölümler renksiz ve harfsiz yeniden oynanır. Nota kareleri ve melodi şeridi gri,
+// önizleme rozeti ve "hangi nota yanlış" ipucu yok; 👂 Hear aracıyla kareye dokununca yalnız sesi duyulur.
+// Yıldızlar ayrı tutulur (save.ear), kazanınca renkler açılır. İlk şarkı bitince açılır.
+let earMode = false, hearOn = false;
+const earUnlocked = () => ALL_OPEN || songDone(SONGS[0].id);
+const earOn = () => earMode && scene === 'game' && !win;       // kazanınca renkler görünür
+const EAR_TILE = '#6f68a8', EAR_PILL = '#8f88c8';
+const akey = () => (earMode ? 'ear:' : '') + LV.id;            // sis önizleme yardımı moda göre ayrı
+const bestOf = id => (earMode ? save.ear : save.best)[id];
+const earPlayable = i => unlocked(i) && !!save.best[LEVELS[i].id];
+const fogOn = () => !!LV && !!LV.fog && !save.assisted[akey()];
 function fogSteps(steps) {
   const out = [];
   for (const st of steps) { out.push(st); if (st.t > 0 && (st.turn || st.bounce)) break; }
@@ -503,9 +520,9 @@ function startLevel(i) {
   mode = 'edit'; run = null; win = null; banner = null; listen = null; flashes = {}; parts = [];
   cs = Math.floor(Math.min(66, (W - 40) / G.cols, (H - 190 - 170) / G.rows));
   ox = Math.round((W - cs * G.cols) / 2); oy = 186 + Math.round(((H - 190 - 170) - cs * G.rows) / 2);
-  refresh(); lastRun = null;
+  refresh(); lastRun = null; hearOn = false;
   enterAt = performance.now();
-  intro = save.best[LV.id] ? null : { at: performance.now() };   // ilk girişte tanıtım kartı
+  intro = save.best[LV.id] || earMode ? null : { at: performance.now() };   // ilk girişte tanıtım kartı
   if (!intro) setTimeout(playTarget, 350);
 }
 const toMap = () => { mapSong = Math.max(0, SONGS.findIndex(x => x.id === LV.song)); scene = 'map'; };
@@ -526,6 +543,12 @@ function playTarget() {
 
 const SET = () => LV.mirrorSet || ['/', '\\'];
 function tapCell(r, c) {
+  if (earOn() && hearOn) {                                   // kulak modu: kareyi yalnız dinle
+    const n = G.cells[r][c].note;
+    if (n) { silence(); ac(); playNote(FREQ[n], 0.42, 0, 0.5); flashes[r + ',' + c] = { at: performance.now(), ok: true }; }
+    else playClick();
+    return;
+  }
   if (!SN.placeable(G, r, c)) { if (G.cells[r][c].fixed) showBanner('This mirror is fixed', MUTED); return; }
   const k = r + ',' + c, m = mirrors[k];
   if (!m) {
@@ -585,12 +608,12 @@ function finishRun() {
   if (res.outcome === 'ok') {
     const q = q0, u = used();
     // sisli bölüm: yıldızlar bu girişteki deneme sayısından; ilk çözümün deneme sayısı ayrıca saklanır (sıralama için)
-    const assisted = !!save.assisted[LV.id];
-    const wasDone = songDone(LV.song), old = save.best[LV.id], first = !old;
+    const assisted = !!save.assisted[akey()], book = earMode ? save.ear : save.best;
+    const wasDone = songDone(LV.song), old = book[LV.id], first = !old;
     const st = LV.fog ? [true, tries <= 3, tries === 1] : [true, !LV.rhythm || q.ok, u <= LV.par];
-    if (LV.fog && first && !assisted) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
+    if (LV.fog && first && !assisted && !earMode) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
     const stars = st.filter(Boolean).length, wasOpen = INSTRUMENTS.filter(soundOpen);
-    if (!old || stars > old.stars || (old.assisted && !assisted)) { save.best[LV.id] = { stars, fog: !!LV.fog, assisted }; }
+    if (!old || stars > old.stars || (old.assisted && !assisted)) { book[LV.id] = { stars, fog: !!LV.fog, assisted }; }
     persist();
     const newSounds = INSTRUMENTS.filter(it => soundOpen(it) && !wasOpen.includes(it));   // yıldızla yeni açılan sesler
     win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0, newSounds };
@@ -605,7 +628,7 @@ function finishRun() {
 function failText(res, L2 = LV) {
   if (res.outcome === 'wrong') {
     const n = res.hits.length, h = res.hits[n - 1];
-    return `Note ${n} should be ${NN(L2.notes[n - 1])}, it played ${NN(h.note)}`;
+    return earMode ? `Note ${n} was the wrong note` : `Note ${n} should be ${NN(L2.notes[n - 1])}, it played ${NN(h.note)}`;
   }
   if (res.outcome === 'nosplit') return 'the white ball must pass through the prism first';
   if (res.outcome === 'stuck') return 'The ball got stuck';
@@ -617,7 +640,7 @@ function rhythmTip(q, res, L2 = LV) {
   const i = q.okEach.findIndex(x => !x);
   if (i < 0) return '';
   const need = L2.beats[i], got = res.gaps[i];
-  return `${L2 !== LV ? 'Gold ball: ' : ''}${NN(L2.notes[i])} → ${NN(L2.notes[i + 1])} needs ${need} squares (you have ${got})`;
+  return `${L2 !== LV ? 'Gold ball: ' : ''}${earMode ? `Note ${i + 1} → ${i + 2}` : `${NN(L2.notes[i])} → ${NN(L2.notes[i + 1])}`} needs ${need} squares (you have ${got})`;
 }
 
 // ---------- Bölüm çizimi ----------
@@ -668,7 +691,7 @@ function drawGame(now, dt) {
       if (st.hit !== undefined) {
         const h = res.hits[st.hit];
         flashes[st.r + ',' + st.c] = { at: now, ok: h.ok };
-        burst(cx(st.c), cy(st.r), h.ok ? COL[h.note] : '#ff4d4f', h.ok ? 14 : 22);
+        burst(cx(st.c), cy(st.r), h.ok ? (earOn() ? '#d0ebff' : COL[h.note]) : '#ff4d4f', h.ok ? 14 : 22);
         if (!h.ok) shake = 1;
       }
       if (st.broken) { burst(cx(st.c), cy(st.r), '#d0ebff', 26, 220); shake = 1; }
@@ -683,7 +706,7 @@ function drawGame(now, dt) {
     for (let s = run.last2 + 1; s <= c2 && s < r2.steps.length; s++) {
       if (s < 0) continue;
       const st = r2.steps[s];
-      if (st.hit !== undefined) { const h = r2.hits[st.hit]; flashes[st.r + ',' + st.c] = { at: now, ok: h.ok }; burst(cx(st.c), cy(st.r), h.ok ? COL[h.note] : '#ff4d4f', h.ok ? 12 : 22); if (!h.ok) shake = 1; }
+      if (st.hit !== undefined) { const h = r2.hits[st.hit]; flashes[st.r + ',' + st.c] = { at: now, ok: h.ok }; burst(cx(st.c), cy(st.r), h.ok ? (earOn() ? GOLD2 : COL[h.note]) : '#ff4d4f', h.ok ? 12 : 22); if (!h.ok) shake = 1; }
       if (st.broken) { burst(cx(st.c), cy(st.r), GOLD2, 26, 220); shake = 1; }
     }
     run.last2 = Math.max(run.last2, c2);
@@ -695,7 +718,7 @@ function drawGame(now, dt) {
   // ---- üst çubuk ----
   roundIcon(34, 38, 18, '‹', () => { silence(); go(toMap); });
   text(LV.title, W / 2, 36, 20, TEXT, 800);
-  text(`${SONG[LV.song].title} · Level ${li + 1}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
+  text(`${earMode ? '👂 ' : ''}${SONG[LV.song].title} · Level ${li + 1}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
   // ayna sayacı
   const left = LV.mirrors - used();
   rr(W - 70, 22, 54, 34, 17); ctx.fillStyle = '#ffffff14'; ctx.fill();
@@ -704,9 +727,10 @@ function drawGame(now, dt) {
   text(String(left), W - 30, 45, 17, left ? TEXT : '#ff8787', 800);
 
   // ---- melodi şeridi: boşluklar ritimle orantılı ----
-  const fog = mode === 'edit' && fogOn();
-  if (duet()) drawDuet(now, mode === 'play' ? run.resAll : pvs, t, t2);
-  else drawMelody(now, fog ? { hits: [], gaps: [], steps: [], outcome: 'fog', got: 0 } : res);
+  const fog = mode === 'edit' && fogOn(), ear = earOn(), blind = { hits: [], gaps: [], steps: [], outcome: 'fog', got: 0 };
+  const hide = mode === 'edit' && (fog || ear);
+  if (duet()) drawDuet(now, mode === 'play' ? run.resAll : hide ? pvs.map(() => blind) : pvs, t, t2);
+  else drawMelody(now, hide ? blind : res);
 
   // ---- ızgara ----
   rr(ox - 10, oy - 10, cs * G.cols + 20, cs * G.rows + 20, 18); ctx.fillStyle = '#ffffff0a'; ctx.fill();
@@ -734,7 +758,7 @@ function drawGame(now, dt) {
   }
   if (duet()) drawBall2(now, t2);
   // önizlemede nota sırası rozetleri
-  if (mode === 'edit' && !fog) {
+  if (mode === 'edit' && !fog && !ear) {
     const count = {}, seen = {};
     res.hits.forEach(h => { const k = h.r + ',' + h.c; count[k] = (count[k] || 0) + 1; });
     res.hits.forEach((h, i) => {
@@ -778,7 +802,9 @@ function drawGame(now, dt) {
     text(`🌫 Fog · path hidden after the first mirror · try ${tries + 1}`, W / 2, sy, 13, MUTED, 600);
     rr(W / 2 - 104, sy + 14, 208, 30, 15); ctx.fillStyle = '#ffffff12'; ctx.fill();
     text('👁 Full preview (ad)', W / 2, sy + 34, 13, '#cfc9f2', 700);
-    region(W / 2 - 104, sy + 14, 208, 30, () => { save.assisted[LV.id] = true; persist(); playPop(); showBanner('Preview on · stars for this level are grey', '#cfc9f2'); });
+    region(W / 2 - 104, sy + 14, 208, 30, () => { save.assisted[akey()] = true; persist(); playPop(); showBanner('Preview on · stars for this level are grey', '#cfc9f2'); });
+  } else if (mode === 'edit' && ear) {
+    text(hearOn ? '👂 Tap a square to hear it · tap 👂 again for mirrors' : '👂 Ear mode · no colours · tap 👂 Hear to listen', W / 2, sy, 13, hearOn ? '#8ce99a' : MUTED, 600);
   } else if (mode === 'edit' && duet()) {
     const bad = pvs.findIndex(r => r.outcome !== 'ok');
     let msg, col;
@@ -794,7 +820,7 @@ function drawGame(now, dt) {
       col = r.outcome === 'wrong' || r.outcome === 'broken' ? '#ffa8a8' : MUTED;
     }
     text(msg, W / 2, sy, 14, col, 600);
-  } else if (mode === 'edit' && !(li === 0 && !win && !intro)) {
+  } else if (mode === 'edit' && !(li === 0 && !earMode && !win && !intro)) {
     let msg, col;
     if (res.outcome === 'ok') {
       const st = 1 + (q.ok ? 1 : 0) + (used() <= LV.par ? 1 : 0);
@@ -809,10 +835,14 @@ function drawGame(now, dt) {
   // ---- alt düğmeler ----
   const byy = H - 70;
   const playing = mode === 'play';
-  smallButton(80, byy, 30, '🎧', 'Listen', () => playTarget(), playing);
+  if (ear) {
+    smallButton(48, byy, 28, '🎧', 'Listen', () => playTarget(), playing);
+    smallButton(124, byy, 28, '👂', hearOn ? 'Hear: on' : 'Hear', () => { hearOn = !hearOn; playClick(); }, playing);
+    if (hearOn && !playing) { circle(124, byy, 32); ctx.strokeStyle = '#8ce99a'; ctx.lineWidth = 3; ctx.stroke(); }
+  } else smallButton(80, byy, 30, '🎧', 'Listen', () => playTarget(), playing);
   smallButton(W - 80, byy, 30, '↺', 'Clear', () => { if (!used()) return; mirrors = {}; placedAt = {}; refresh(); playClick(); }, playing);
   // oynat
-  const ready = !playing && !fog && pvs.every(r => r.outcome === 'ok'), pul = ready ? 1 + Math.sin(now / 160) * 0.04 : 1;
+  const ready = !playing && !fog && !ear && pvs.every(r => r.outcome === 'ok'), pul = ready ? 1 + Math.sin(now / 160) * 0.04 : 1;
   ctx.save(); ctx.translate(W / 2, byy); ctx.scale(pul, pul);
   circle(0, 6, 42); ctx.fillStyle = shade(playing ? '#ff8787' : GOLD, -0.45); ctx.fill();
   circle(0, 0, 42); ctx.fillStyle = playing ? '#ff8787' : GOLD; ctx.fill();
@@ -829,7 +859,7 @@ function drawGame(now, dt) {
   });
 
   // öğretici el (1. bölüm)
-  if (li === 0 && !playing && !win && !intro) drawTutorial(now);
+  if (li === 0 && !earMode && !playing && !win && !intro) drawTutorial(now);
 
   if (intro) drawIntro(now);
   if (win) drawWin(now);
@@ -876,7 +906,7 @@ function drawMelody(now, res) {
     for (let k = 0; k < b; k++) { circle(xs[i] + (xs[i + 1] - xs[i]) * (k + 0.5) / b, y + dy, dr); ctx.fillStyle = col; ctx.fill(); }
   }
   for (let i = 0; i < n; i++) {
-    const note = LV.notes[i], c = COL[note], y = ys[i];
+    const note = LV.notes[i], ear = earOn(), c = ear ? EAR_PILL : COL[note], y = ys[i];
     const lit = (mode === 'play' && i < played && res.hits[i].ok) || li2 === i;
     const bad = (mode === 'play' && i < played && !res.hits[i].ok) || (mode === 'edit' && res.hits[i] && !res.hits[i].ok);
     const pop = li2 === i ? 1 + 0.15 * (1 - Math.min(1, ((now - listen.start) / 1000 - listen.times[i]) * 4)) : 1;
@@ -884,7 +914,7 @@ function drawMelody(now, res) {
     circle(xs[i], y, R * pop); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
     if (!lit) { circle(xs[i], y, R * pop - 3); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
     if (bad) { circle(xs[i], y, R + 3); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 3; ctx.stroke(); }
-    text(NN(note), xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? INK(note) : c, 800);
+    if (!ear) text(NN(note), xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? INK(note) : c, 800);
     if (!two && LV.durs && LV.durs[i]) noteGlyph(xs[i], y - R - 7, LV.durs[i], 0.8, lit ? '#fff' : '#8d88ad');
   }
 }
@@ -909,13 +939,14 @@ function drawCell(r, c, now) {
   let fk = 0;
   if (fl) { fk = 1 - (now - fl.at) / 450; if (fk <= 0) { delete flashes[r + ',' + c]; fk = 0; } }
   if (k.note) {
-    const col = COL[k.note], lift = fk * 5;
+    const ear = earOn(), col = ear ? EAR_TILE : COL[k.note], lift = fk * 5;
     rr(x + p, y + p + 5, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = shade(col, -0.55); ctx.fill();
     rr(x + p, y + p - lift, cs - p * 2, cs - p * 2, 12);
     ctx.fillStyle = fk ? (fl.ok ? shade(col, 0.35 * fk) : '#ff6b6b') : col; ctx.fill();
     rr(x + p + 6, y + p + 4 - lift, cs - p * 2 - 12, (cs - p * 2) * 0.3, 8); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
     const m = k.fixed || mirrors[r + ',' + c];
-    if (m) text(NN(k.note), x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), INK(k.note), 800, 'left');
+    if (ear) { if (!m) text('♪', x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.26), '#ffffff40', 700); }
+    else if (m) text(NN(k.note), x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), INK(k.note), 800, 'left');
     else text(NN(k.note), x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.27), INK(k.note), 800);
   } else {
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = fk ? '#ffffff30' : '#1e1940'; ctx.fill();
@@ -961,7 +992,7 @@ function drawBall2(now, t2) {
     else { ctx.setLineDash([0.1, 11]); ctx.lineDashOffset = -now / 40 + 5; ctx.strokeStyle = GOLD2 + 'c0'; ctx.lineWidth = 4.5; polyline(pts); ctx.stroke(); }
     ctx.restore();
   }
-  if (mode === 'edit') {
+  if (mode === 'edit' && !earOn()) {
     // rozetler hücrenin sol altında (1. topunkiler sağ üstte)
     const count = {}, seen = {};
     r2.hits.forEach(h => { const k = h.r + ',' + h.c; count[k] = (count[k] || 0) + 1; });
@@ -1014,14 +1045,14 @@ function drawDuet(now, resAll, t, t2) {
       ctx.beginPath(); ctx.moveTo(xs[i] + R, y); ctx.lineTo(xs[i + 1] - R, y); ctx.stroke();
     }
     p.notes.forEach((note, i) => {
-      const c = COL[note], lit = (mode === 'play' && i < played && r.hits[i].ok) || li2 === i;
+      const c = earOn() ? EAR_PILL : COL[note], lit = (mode === 'play' && i < played && r.hits[i].ok) || li2 === i;
       const bad = (mode === 'play' && i < played && !r.hits[i].ok) || (mode === 'edit' && r.hits[i] && !r.hits[i].ok);
       circle(xs[i], y + 2, R); ctx.fillStyle = shade(c, -0.55); ctx.fill();
       circle(xs[i], y, R); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
       if (!lit) { circle(xs[i], y, R - 2.5); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
       if (bad) { circle(xs[i], y, R + 2.5); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (b) { circle(xs[i], y, R + 1.5); ctx.strokeStyle = GOLD2 + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
-      if (R >= 7) text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
+      if (R >= 7 && !earOn()) text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
     });
   });
 }
@@ -1122,7 +1153,8 @@ function drawWin(now) {
   const w = 350, h = 430, x = (W - w) / 2, y = 150 + (1 - k) * 80;
   rr(x, y + 6, w, h, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x, y, w, h, 28); ctx.fillStyle = '#251f4d'; ctx.fill();
-  text(win.stars === 3 ? 'Flawless!' : win.record ? 'New record!' : 'Well done!', W / 2, y + 52, 32, TEXT, 800);
+  text(win.stars === 3 ? (earMode ? 'Golden ear!' : 'Flawless!') : win.record ? 'New record!' : 'Well done!', W / 2, y + 52, 32, TEXT, 800);
+  if (earMode) text('👂 Ear mode', W / 2, y + 174, 13, '#8ce99a', 700);
   // yıldızlar sırayla
   const labels = LV.fog ? ['Tune complete', 'Within 3 tries', 'First try'] : ['Tune complete', 'Perfect rhythm', `At most ${LV.par} mirrors`];
   for (let i = 0; i < 3; i++) {
@@ -1149,7 +1181,7 @@ function drawWin(now) {
   if (win.newSounds.length && t > 1.5) text(`🔓 New sound: ${win.newSounds.map(it => it.icon + ' ' + it.name).join(', ')}`, W / 2, y + (tip ? 290 : 312), 14, '#8ce99a', 700);
   drawParts(DT);
   // düğmeler
-  const songEnd = win.songJustDone, last = li === LEVELS.length - 1;
+  const songEnd = win.songJustDone && !earMode, last = li === LEVELS.length - 1;
   const by = y + h - 84;
   rr(x + 24, by + 4, 120, 56, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x + 24, by, 120, 56, 28); ctx.fillStyle = '#3a3270'; ctx.fill();
@@ -1160,6 +1192,7 @@ function drawWin(now) {
   region(x + 156, by, w - 180, 56, () => {
     playPop(); silence();
     if (songEnd) go(() => startReward(LV.song, true));
+    else if (earMode) { const nx = LEVELS.findIndex((l, j) => j > li && earPlayable(j)); go(nx < 0 ? toMap : () => startLevel(nx)); }
     else if (last) go(toMap);
     else go(() => startLevel(li + 1));
   });
@@ -1326,6 +1359,6 @@ function frame(now) {
   drawFade(now);
   requestAnimationFrame(frame);
 }
-window.__sn = { startLevel, tapCell, startRun, get scene() { return scene; }, get win() { return win; }, get mode() { return mode; }, get preview() { return pv; }, get save() { return save; }, get mirrors() { return mirrors; }, go, startReward };
+window.__sn = { startLevel, tapCell, startRun, get scene() { return scene; }, get win() { return win; }, get mode() { return mode; }, get preview() { return pv; }, get save() { return save; }, get mirrors() { return mirrors; }, go, startReward, setEar(v) { earMode = !!v; }, setHear(v) { hearOn = !!v; } };
 resize();
 requestAnimationFrame(frame);

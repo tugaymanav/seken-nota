@@ -173,6 +173,30 @@ async function shot(name) {
     await shot(`odul-canli-${sid}`);
   }
 
+  // ---- kulak modu (--kulak): ilk şarkı bitmiş kayıtla harita, renksiz bölüm, dinleme aracı, çözüm → ayrı yıldız ----
+  if (process.argv.includes('--kulak')) {
+    const sols = solFile ? JSON.parse(fs.readFileSync(solFile, 'utf8')) : {};
+    const ids = Object.keys(sols).filter(id => ['v2', 'pr-1'].includes(id));
+    await ev(`(() => { save = { best: {}, layouts: {}, tries: {}, assisted: {}, ear: {} };
+      LEVELS.forEach(l => { if (l.song === SONGS[0].id || ${JSON.stringify(ids)}.includes(l.id)) save.best[l.id] = { stars: 3 }; });
+      __sn.setEar(true); mapSong = 0; scene = 'map'; return true; })()`);
+    await sleep(500); await shot('kulak-1-harita');
+    for (const id of ids) {
+      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); return { intro: !!intro, earOn: earOn() }; })()`);
+      await sleep(400); await shot(`kulak-2-${id}-bos`);
+      const heard = await ev(`(() => { __sn.setHear(true); let n = null; for (let r = 0; r < G.rows && !n; r++) for (let c = 0; c < G.cols && !n; c++) if (G.cells[r][c].note) { tapCell(r, c); n = { r, c, m: Object.keys(mirrors).length }; } return n; })()`);
+      await sleep(150); await shot(`kulak-3-${id}-dinle`);
+      await ev(`__sn.setHear(false); mirrors = ${JSON.stringify(sols[id])}; refresh(); true`);
+      await sleep(300); await shot(`kulak-4-${id}-cozum`);
+      const end = await ev(`(() => { startRun(); return run.end; })()`);
+      await sleep(end * 1000 + 1800); await shot(`kulak-5-${id}-kazanma`);
+      const s = await ev(`({ ear: save.ear['${id}'], best: save.best['${id}'], win: !!win })`);
+      console.log(`Kulak ${id}: tanıtım ${r.intro ? 'VAR (hata)' : 'yok'}, earOn ${r.earOn}, dinleme ayna koymadı: ${heard && heard.m === 0}, kazandı ${s.win}, kulak yıldızı ${s.ear ? s.ear.stars : '-'}, normal kayıt ${JSON.stringify(s.best)}`);
+    }
+    await ev(`win = null; scene = 'map'; true`); await sleep(400); await shot('kulak-6-harita-sonra');
+    await ev(`__sn.setEar(false); true`);
+  }
+
   // ---- ses kilitleri ve satın alma (--magaza): temiz kayıtta yalnız 2 ses açık; Harp'a göz at, satın al ----
   if (process.argv.includes('--magaza')) {
     const r = await ev(`(() => {
