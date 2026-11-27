@@ -382,7 +382,8 @@ function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
 // ================= HARİTA =================
 // Her şarkı bir sayfa (bölge); oklarla şarkılar arasında gezilir.
 const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa94d', ode: '#f783ac', jb: '#66d9e8', usta: '#ff8787', iki: '#ffc94d',
-  dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066', elise: '#99e9f2', mk: '#ff922b' };
+  dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066', elise: '#99e9f2', mk: '#ff922b',
+  prizma: '#e599f7', sakura: '#fcc2d7', wish: '#ff8787', silent: '#a5d8ff', turca: '#ffa94d', canon: '#d0bfff' };
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
 const songOpen = si => si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));

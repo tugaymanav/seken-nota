@@ -18,7 +18,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 - `node oyun/uret.cjs <bölüm-id ...>`: `gen` tarifi olan bölümlere harita üretir. Sırayla çalıştır, paralel çalıştırma (hepsi `haritalar.js`'e yazar). Büyük ve zor bölümler dakikalar sürebilir. Tarif değişirse ya da beğenilmezse `seed` değiştirip yeniden üret.
 - Bölüm tarifinin (`gen`) alanları: `rows/cols`, `turns` (yoldaki dönüş sayısı), `par`, `decoys` (tuzak notalar), `walls`, `fixed`/`fixedDecoys` (sabit aynalar), `spread`, `lead`, `bounce` (sekme), `hard` + `cross`/`minCross`/`rev` (kendini kesen yol), `spare` (yedek ayna), `fog` (bölüm alanı, sis), iki top için `minShare`/`turnsEach`.
 
-## İlerleme (29 şarkı, 107 bölüm)
+## İlerleme (34 şarkı, 124 bölüm)
 1–6. Parlak Yıldız, Ay Işığında, Mary'nin Kuzusu, Tembel Çocuk, Neşeye Övgü, Çan Sesleri: ana yol, mekanikler sırayla açılır (ayna, es, duvar, sekme, sabit ayna, hızlı top).
 7. Usta Turu: sis ve kesişen yollar.
 8. İki Ses: iki top, düet ve kanon.
@@ -42,6 +42,13 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
 29. **Prism (27 Kasım 2026'da eklendi, `pr-1..5`):** tek top prizmada ikiye ayrılır. pr-1 Twinkle, pr-2 Mary's Lamb, pr-4 Ode to Joy: altın top 2 vuruş sonra üstten üçlü armoniyle girer. pr-3 Three Blind Mice round (4 vuruş), pr-5 Frère Jacques round (8 vuruş). Izgara 7×7'den 9×9'a kadar, hepsi par'da tek çözümlü.
 
+30–34. **Yeni şarkılar (27 Kasım 2026, Prism'den sonra), 17 bölüm:**
+   - Sakura (`sak-1..3`): Miyako-bushi beş notalı dizi (La Si Do Mi Fa), La minör akorlar; sak-3 kesişen yol, yedek yok.
+   - We Wish You a Merry Christmas (`wish-1..4`): 3/4, ön vuruşlu, ince Fa'ya çıkar; wish-4 kesişen yol (14 nota).
+   - Silent Night (`sil-1..4`): 6/8, vuruş = sekizlik, uzun notalar; sil-3 prizmalı düet (altın top alttan üçlü alto, 4 vuruş geriden).
+   - Turkish March (`tur-1..3`): on altılıklar (⚡⚡), **yeni nota kalın Sol# (`Sol#,`, harita harfi `2`)**; tur-3 23 nota, kesişen yol.
+   - Canon in D (`can-1..3`): Re majör, can-2 sekizlik varyasyon; can-3 final prizmalı gerçek kanon (altın top tema, 8 vuruş geriden, beyaz varyasyon).
+
 ## Prizma (27 Kasım 2026)
 - Harita harfleri: `P` (/ eğimli), `Q` (\ eğimli). Sabit parça, oyuncu ayna koyamaz.
 - Kural: beyaz top prizmadan **ilk** geçişinde ikiye ayrılır. Beyaz düz devam eder, altın top prizmanın eğimindeki aynadan sekmiş gibi 90° sapar. Sonra prizma iki topu da düz geçirir. Beyaz prizmaya varmadan şarkısını bitirirse altın top doğmaz (`outcome: 'nosplit'`).
@@ -52,7 +59,7 @@ Top okun yönünde gider, üstünden geçtiği notayı çalar. Oyuncu ızgaraya 
 
 ## Enstrümanlar
 - `oyun.js` `SYNTH`: Music Box, Piano, Guitar ve Harp (Karplus-Strong tel), Violin, Flute, Trumpet, Organ, Marimba, 8-bit. Hepsi Web Audio sentezi, ses dosyası yok. Hepsi aynı melodiyi çalar, yalnız tını değişir. Seçim başlık ekranında (‹ ad ›) ve harita üst çubuğundaki simgede; `save.instrument`'a kaydedilir.
-- **Ses kilitleri (23 Kasım 2026):** Music Box ve Piano bedava. Diğer 8 ses toplam yıldızla açılır: Guitar 20, Harp 40, Marimba 60, Flute 90, Violin 120, Organ 160, Trumpet 200, 8-bit 250 (en çok 321 yıldız var, Prism ile). Her biri $0.99'a hemen satın alınabilir. Prototipte ödeme yok, satın alma yalnızca `save.owned`'a yazar. Başlıktaki seçici kilitli sesleri de gezer ve dinletir (önce duy, sonra al); kilitli seste ortaya dokununca satın alma paneli açılır. Harita simgesi yalnız açık sesleri gezer. Yıldızla yeni ses açılınca kazanma ekranında "🔓 New sound" yazar. Eşikler ve fiyat `INSTRUMENTS` dizisinde (`stars`, `price`).
+- **Ses kilitleri (23 Kasım 2026):** Music Box ve Piano bedava. Diğer 8 ses toplam yıldızla açılır: Guitar 20, Harp 40, Marimba 60, Flute 90, Violin 120, Organ 160, Trumpet 200, 8-bit 250 (en çok 372 yıldız var, 34 şarkıyla). Her biri $0.99'a hemen satın alınabilir. Prototipte ödeme yok, satın alma yalnızca `save.owned`'a yazar. Başlıktaki seçici kilitli sesleri de gezer ve dinletir (önce duy, sonra al); kilitli seste ortaya dokununca satın alma paneli açılır. Harita simgesi yalnız açık sesleri gezer. Yıldızla yeni ses açılınca kazanma ekranında "🔓 New sound" yazar. Eşikler ve fiyat `INSTRUMENTS` dizisinde (`stars`, `price`).
 - `playNote(f, vol, when, dur)`: dur ile keman/flüt/trompet/org notayı süresi kadar tutar. `LOUD` = enstrüman başına ses dengesi (testteki RMS ölçümüne göre).
 - Yankı: `ac()` içindeki tek gecikme hattı (master'a bağlı, tüm enstrümanları etkiler). 23 Kasım 2026'dan beri 0.11 sn, geri besleme 0.12, ıslak 0.07 (eskisi 0.23 / 0.32 / 0.22, fazla yankılıydı).
 - Ödül eşliği (şarkının tamamı / Hear the song): `accompany()` şarkının ölçüsüne göre çalar: güçlü vuruşta bas (aynı akorda ikinci yarıda beşli), zayıf vuruşlarda hafif akor vuruşu (4/4: 2 ve 4, 3/4: 2 ve 3, 6/8: 2-3-5-6), altta yumuşak tutulan akor; son ölçüde tutulan tonik. Akor her yarım ölçüde (4/4, 6/8) ya da ölçüde (3/4) o aralıktaki notalara göre `chords` listesinden seçilir (`chordOf` adı çözer: C, Am, Bb, F#m…). Ölçü bilgisi `bolumler.js` `METER` tablosunda: `meter`, `pickup` (ön vuruş), `rebar` (ölçü her cümlede yeniden kurulur; verideki esler kısaltılmış şarkılar için), `pick` (cümleye özel ön vuruş).
@@ -96,6 +103,8 @@ Keman (karşı ezgi), çello (bas) ve flüt (üst ses) partileriyle 59 enstrüma
 ## Oturum: 27 Kasım 2026 (iş)
 - Repo çekildi (ev bilgisayarından 3 commit: orkestra denemesi, geri alınması, ses kilitleri). Prizma mekaniği ve 5 bölümlük Prism şarkısı eklendi. check: 107/107 3★. Tarayıcı testi: 107/107 bölüm oyunda 3★, pr-1..5 gerçek zamanlı 3★, Prism ödül çalımı hatasız, ara ekran görüntülerinde altın top prizmada doğuyor ve kanona doğru vuruşta giriyor.
 
+- Aynı gün (2. tur): 5 yeni şarkı, 17 bölüm (toplam 124), hepsi tek 3★ çözümlü. Tam `check.cjs` artık 10 dakikadan uzun sürüyor (çıktıyı `tail`'e bağlama, arka planda çalıştır; yeni bölümlerden en yavaşı sak-2, yaklaşık 40 sn). Tarayıcı testi: 124/124 bölüm oyunda 3★, yeni 17 bölüm gerçek zamanlı 3★, 5 yeni şarkının ödül çalımı hatasız, sil-3 ve can-3 ara görüntülerinde altın top prizmada doğuyor. Haritada 34 şarkı noktası sığıyor ama sınırda; daha fazla şarkı eklenirse nokta satırı küçültülmeli ya da sayfalanmalı.
+
 ## Fikir havuzu (karar verilmedi, 23 Kasım 2026)
 Kullanıcı düşünüp karar verecek. Sıralama Claude'un önerisi.
 
@@ -125,6 +134,7 @@ Kullanıcının fikirleri:
 - Bonus ritim bölümleri: şarkı çalarken oyuncu ritme tıklayarak eşlik eder, isabete göre puan/para kazanır. Notlar: zamanlama AC saatiyle ölçülür (Mükemmel ±50 ms, İyi ±100 ms); kulaklık/telefon gecikmesi için kalibrasyon ekranı gerekir (`AudioContext.outputLatency` + "vuruşa dokun" ayarı). Zorluk: vuruş (kolay), 2. ve 4. vuruşa alkış (orta), melodinin ritmi (zor). Oyunun kimliğine uygun görsel: top aynalara doğru gider, dokununca seker. Oyunda henüz para yok; ne işe yarayacağı (enstrüman, tema, ipucu) birlikte tasarlanmalı.
 
 ## Sıradaki adım
+- **Yeni 5 şarkıyı tarayıcıda dinle ve oyna:** Sakura'nın dizisi ve akorları, Silent Night'ın 6/8 ödül eşliği (eşlik oranı 0.37, en yüksek), Turkish March'ın hızı, Canon in D finalinin (can-3) kanonu kulağa iyi geliyor mu?
 - **Prizmayı tarayıcıda oyna:** kural pr-1 tanıtım kartından anlaşılıyor mu? Altın topun giriş vuruşu bulmacası keyifli mi, fazla mı zorlayıcı? Gerekirse giriş farkı daha görünür yapılabilir (ör. melodi şeridinde altın satırın kayması).
 - Prizma için ileri fikirler: oyuncunun koyabileceği prizma (sınırlı sayıda), bir bölümde iki prizma (üç ses), prizmalı sisli bölüm.
 - **Ses kilitlerini dene:** eşikler (20…250 yıldız) ve fiyat uygun mu? Sırada ne yapılacağına kullanıcı karar verecek (orkestra kaldırıldı, fikir havuzuna bak).

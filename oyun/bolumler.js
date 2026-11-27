@@ -320,6 +320,63 @@
       E: { line: SONG.fj.phrases.A, delay: 8 },
     } });
 
+  // ======== YENİ ŞARKILAR (27 Kasım 2026, Prism'den sonra) ========
+  // Sakura: Japon halk şarkısı, Miyako-bushi dizisi (La Si Do Mi Fa), 4/4.
+  add({ id: 'sakura', title: 'Sakura', tempo: 76, chords: ['Am', 'Dm', 'E', 'F'], order: ['A', 'B', 'C', 'B', 'C', 'A', 'D'],
+    phrases: {
+      A: line('La La Si:2 La La Si:2'),
+      B: line("La Si Do' Si La Si:0.5 La:0.5 Fa:2"),
+      C: line('Mi Do Mi Fa Mi Mi:0.5 Do:0.5 Si,:2'),
+      D: line('Mi Fa Si La:0.5 Fa:0.5 Mi:4'),
+    } });
+  SONG.sakura.phrases.AB = cat(SONG.sakura.phrases.A, SONG.sakura.phrases.B);
+  // We Wish You a Merry Christmas (İngiliz halk şarkısı), Do majöre aktarıldı, 3/4, ön vuruşlu.
+  add({ id: 'wish', title: 'We Wish You a Merry Christmas', tempo: 120, meter: 3, pickup: 1, chords: ['C', 'F', 'G', 'D', 'Am'], order: ['A', 'B', 'C', 'D'],
+    phrases: {
+      A: line("Sol Do' Do':0.5 Re':0.5 Do':0.5 Si:0.5 La La"),
+      B: line("La Re' Re':0.5 Mi':0.5 Re':0.5 Do':0.5 Si Sol"),
+      C: line("Sol Mi' Mi':0.5 Fa':0.5 Mi':0.5 Re':0.5 Do' La"),
+      D: line("Sol:0.5 Sol:0.5 La Re' Si Do':3"),
+    } });
+  SONG.wish.phrases.CD = cat(SONG.wish.phrases.C, SONG.wish.phrases.D);
+  // Silent Night (Gruber, 1818): 6/8, vuruş = sekizlik (Row Your Boat gibi). D'de altın top alto partisi (alttan üçlü).
+  add({ id: 'silent', title: 'Silent Night', tempo: 150, unit: 0.5, meter: 6, chords: ['C', 'G', 'F'],
+    order: ['A', 'A', 'B', 'C', 'D', 'A', 'D', 'A', 'F', 'G', 'H'],
+    phrases: {
+      A: line('Sol:3 La Sol:2 Mi:6'),
+      B: line("Re':4 Re':2 Si:6"),
+      C: line("Do':4 Do':2 Sol:6"),
+      D: line("La:4 La:2 Do':3 Si La:2"),
+      F: line("Re':4 Re':2 Fa':3 Re' Si:2"),
+      G: line("Do':6 Mi':6"),
+      H: line("Do':3 Sol Mi:2 Sol:3 Fa Re:2 Do:6"),
+    } });
+  Object.assign(SONG.silent.phrases, {
+    AA: cat(SONG.silent.phrases.A, SONG.silent.phrases.A),
+    BC: cat(SONG.silent.phrases.B, SONG.silent.phrases.C),
+    DA: cat(SONG.silent.phrases.D, SONG.silent.phrases.A),
+    FGH: cat(SONG.silent.phrases.F, SONG.silent.phrases.G, SONG.silent.phrases.H),
+  });
+  // Turkish March (Mozart, Rondo alla Turca): la minör, bir oktav aşağı aktarıldı. On altılıklar (k = 4), 2/4.
+  // Yeni nota: kalın Sol# (Sol#,).
+  add({ id: 'turca', title: 'Turkish March', tempo: 80, meter: 2, chords: ['Am', 'E', 'C'], order: ['A', 'B', 'C'],
+    phrases: {
+      A: line('Si,:0.25 La,:0.25 Sol#,:0.25 La,:0.25 Do:1'),
+      B: line('Re:0.25 Do:0.25 Si,:0.25 Do:0.25 Mi:1'),
+      C: line("Fa:0.25 Mi:0.25 Re#:0.25 Mi:0.25 Si:0.25 La:0.25 Sol#:0.25 La:0.25 Si:0.25 La:0.25 Sol#:0.25 La:0.25 Do':2"),
+    } });
+  SONG.turca.phrases.AB = cat(SONG.turca.phrases.A, SONG.turca.phrases.B);
+  SONG.turca.phrases.ABC = cat(SONG.turca.phrases.AB, SONG.turca.phrases.C);
+  // Canon in D (Pachelbel): bir oktav aşağı. A dörtlüklerle tema, B sekizliklerle varyasyon.
+  // Kanonda 2. ses aynı ezgiye 2 ölçü (8 vuruş) geriden girer; tüm sesler aynı bas döngüsüne oturur.
+  add({ id: 'canon', title: 'Canon in D', tempo: 66, chords: ['D', 'A', 'Bm', 'F#m', 'G'], order: ['A', 'B'],
+    phrases: {
+      A: line('Fa# Mi Re Do# Si, La, Si, Do#'),
+      B: line('Re:0.5 Fa#:0.5 La:0.5 Sol:0.5 Fa#:0.5 Re:0.5 Fa#:0.5 Mi:0.5 Re:0.5 Si,:0.5 Re:0.5 La,:0.5 Sol,:0.5 Si,:0.5 La,:0.5 Sol,:0.5'),
+    },
+    harm: { B: { line: line('Fa# Mi Re Do# Si, La, Si, Do#'), delay: 0 } } });
+  SONG.canon.phrases.AB = cat(SONG.canon.phrases.A, SONG.canon.phrases.B);
+
   // Ödül eşliğinin ölçüsü (bölümleri etkilemez). Verilmeyen şarkılar 4/4, ön vuruşsuz.
   //   meter: ölçüdeki vuruş (cümle birimiyle; Row 6/8 sekizlik, Für Elise 3/8 = 1.5 dörtlük)
   //   pickup: ilk güçlü vuruştan önceki ön vuruş · pick: cümleye özel ön vuruş
@@ -695,6 +752,57 @@
         gen: { prism: true, prismGap: [1, 4], cross: 0.7, minShare: 1, turnsEach: [1, 3], rows: 8, cols: 8, turns: [4, 6], par: 5, decoys: 5, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 2904, tries: 120000 } }),
     L({ id: 'pr-5', song: 'prizma', phrase: 'E', title: 'Spectrum', intro: ['Finale: Are You Sleeping as a round.', 'Gold enters 8 beats after white.'],
         gen: { prism: true, prismGap: [1, 14], cross: 0.7, minShare: 1, turnsEach: [2, 4], rows: 9, cols: 9, turns: [4, 7], par: 5, decoys: 6, walls: 2, fixed: 1, spread: 0.8, lead: [1, 4], seed: 2905, tries: 150000 } }),
+
+    // ---- 30. Sakura (beş notalı dizi) ----
+    L({ id: 'sak-1', song: 'sakura', phrase: 'B', title: 'Sakura', isNew: true,
+        intro: ['A Japanese folk song.', "Its scale has five notes: A B C' E F.", "A B C' B A B-A F"],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 3001, tries: 150000 } }),
+    L({ id: 'sak-2', song: 'sakura', phrase: 'C', title: 'Spring Mist', intro: ['E C E F E E-C B,', 'Ends on a low B.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 5, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.65, lead: [3, 8], seed: 3002, tries: 150000 } }),
+    L({ id: 'sak-3', song: 'sakura', phrase: 'AB', title: 'Hanami', intro: ['Two lines in one breath.', 'Paths cross, no spare mirrors.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 3003, tries: 150000, pool: 20 } }),
+
+    // ---- 31. We Wish You a Merry Christmas (3/4) ----
+    L({ id: 'wish-1', song: 'wish', phrase: 'A', title: 'Merry Christmas', isNew: true,
+        intro: ['Waltz time: 3 beats a bar.', "G C' C'-D'-C'-B A A", 'Four quick notes in the middle.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.65, lead: [3, 8], seed: 3101, tries: 150000 } }),
+    L({ id: 'wish-2', song: 'wish', phrase: 'B', title: 'Good Tidings', intro: ["A D' D'-E'-D'-C' B G", 'One step higher.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 5, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.65, lead: [3, 8], seed: 3102, tries: 150000 } }),
+    L({ id: 'wish-3', song: 'wish', phrase: 'C', title: 'Figgy Pudding', intro: ["G E' E'-F'-E'-D' C' A", 'Up to the high F.'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.75, lead: [2, 7], seed: 3103, tries: 150000 } }),
+    L({ id: 'wish-4', song: 'wish', phrase: 'CD', title: 'Happy New Year', intro: ['The whole ending, fourteen notes.', 'Crossing paths, no spares.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 3104, tries: 200000, pool: 15 } }),
+
+    // ---- 32. Silent Night (6/8, uzun notalar; prizmalı alto) ----
+    L({ id: 'sil-1', song: 'silent', phrase: 'AA', title: 'Silent Night', isNew: true,
+        intro: ['Slow and long: each square', 'is an eighth note.', 'G- A G- E----- (twice)'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 9, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.7, lead: [2, 6], seed: 3201, tries: 150000 } }),
+    L({ id: 'sil-2', song: 'silent', phrase: 'BC', title: 'All Is Calm', intro: ["D'-- D' B----- · C'-- C' G-----", 'Long gaps: room for many turns.'],
+        gen: { rows: 9, cols: 9, turns: [5, 7], par: 5, decoys: 9, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.75, lead: [2, 6], seed: 3202, tries: 150000 } }),
+    L({ id: 'sil-3', song: 'silent', phrase: 'DA', title: 'Holy Night', harm: { line: line('Fa:2 La:3 Sol Fa:2 Mi:3 Fa Mi:2 Do:6'), delay: 4 },
+        intro: ['Prism duet: gold sings the alto,', 'a third below, from the 2nd note.'],
+        gen: { prism: true, prismGap: [1, 6], cross: 0.6, minShare: 1, turnsEach: [1, 3], rows: 9, cols: 9, turns: [4, 6], par: 5, decoys: 7, walls: 2, fixed: 1, spread: 0.75, lead: [1, 4], seed: 3203, tries: 150000 } }),
+    L({ id: 'sil-4', song: 'silent', phrase: 'FGH', title: 'Heavenly Peace', intro: ['The last lines, fourteen notes.', 'Sleep in heavenly peace.'],
+        gen: { rows: 10, cols: 10, turns: [5, 8], par: 6, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.8, lead: [2, 6], seed: 3204, tries: 150000 } }),
+
+    // ---- 33. Turkish March (on altılıklar, kalın Sol#) ----
+    L({ id: 'tur-1', song: 'turca', phrase: 'AB', title: 'Turkish March', isNew: true,
+        intro: ['Mozart! New note: low G♯ (G♯,).', 'B, A, G♯, A, C · D C B, C E', 'Sixteenths: notes side by side.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 3301, tries: 150000 } }),
+    L({ id: 'tur-2', song: 'turca', phrase: 'C', title: 'Janissary', intro: ['Thirteen notes in a rush:', 'F E D♯ E B A G♯ A B A G♯ A C\''],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.6, lead: [3, 8], seed: 3302, tries: 150000 } }),
+    L({ id: 'tur-3', song: 'turca', phrase: 'ABC', title: 'Rondo', intro: ['The whole opening!', 'Twenty-three notes, no spares.'],
+        gen: { hard: true, cross: 0.6, rev: 0.1, minCross: 2, rows: 10, cols: 10, turns: [4, 7], par: 5, spare: 0, decoys: 8, walls: 3, fixed: 1, spread: 0.75, lead: [2, 6], seed: 3303, tries: 200000, pool: 15 } }),
+
+    // ---- 34. Canon in D (final: prizmayla gerçek kanon) ----
+    L({ id: 'can-1', song: 'canon', phrase: 'A', k: 2, title: 'Canon', isNew: true,
+        intro: ['Pachelbel, in D major.', 'F♯ E D C♯ B, A, B, C♯', 'Every note fits the same bass loop.'],
+        gen: { rows: 9, cols: 9, turns: [4, 6], par: 4, decoys: 10, walls: 4, fixed: 1, fixedDecoys: 2, spread: 0.7, lead: [2, 6], seed: 3401, tries: 150000 } }),
+    L({ id: 'can-2', song: 'canon', phrase: 'B', solo: true, title: 'Variation', intro: ['Sixteen eighth notes,', 'D F♯ A G F♯ D F♯ E …'],
+        gen: { rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 12, walls: 5, fixed: 2, fixedDecoys: 3, spread: 0.75, lead: [2, 7], seed: 3402, tries: 150000 } }),
+    L({ id: 'can-3', song: 'canon', phrase: 'AB', title: 'Canon in D', harm: { line: SONG.canon.phrases.A, delay: 8 },
+        intro: ['Finale: a true canon from one ball.', 'Gold enters 2 bars behind white:', 'theme against variation.'],
+        gen: { prism: true, prismGap: [1, 16], cross: 0.7, minShare: 1, turnsEach: [2, 4], rows: 10, cols: 10, turns: [4, 7], par: 5, decoys: 8, walls: 3, fixed: 1, spread: 0.8, lead: [1, 4], seed: 3403, tries: 150000 } }),
   ];
   // v1 yalnızca cümlenin ilk yarısı: Do Do Sol Sol
   const v1 = LEVELS[0]; v1.notes = ['Do', 'Do', 'Sol', 'Sol']; v1.beats = [1, 1, 1];
