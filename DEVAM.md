@@ -190,3 +190,10 @@ Kullanıcının fikirleri:
 - Yeni 16 bölümü tarayıcıda oyna: zorluk sırası doğru mu, haritalar okunaklı mı (10×10'da kareler yaklaşık 38 px)? İnce Do'nun rengi (açık pembe) Si'den ayırt ediliyor mu?
 - Beğenilmeyen haritaları `seed` değiştirip yeniden üret.
 - Fikirler: zor şarkılar için yeni bir mekanik; Sür Sür Kayığı ödül çalımını kanon olarak çalmak; ana menüde zor bölüme geçiş göstergesi.
+
+## Telefonda oynama: PWA (30 Kasım 2026)
+- `oyun/` artık PWA: `manifest.webmanifest`, `sw.js` (service worker), `ikon/` (180/192/512 PNG). `index.html` service worker'ı yalnız http(s) üzerinde kaydeder (file:// ile açınca eskisi gibi çalışır).
+- Yayın: GitHub Pages → `https://tugaymanav.github.io/seken-nota/oyun/`. iPhone Safari'de bir kez internetle aç → Paylaş → Ana Ekrana Ekle → sonra uçak modunda da açılır.
+- `sw.js` önce ağı dener (3 sn), olmazsa önbellekten açar; yani push'tan sonra telefon bir sonraki internetli açılışta yeni sürümü alır, sürüm numarası değiştirmek gerekmez.
+- **Oyuna yeni JS/dosya eklenirse `oyun/sw.js` içindeki `DOSYALAR` listesine de ekle**, yoksa çevrimdışıyken o dosya bulunamaz.
+- Ana ekrandaki uygulamanın kaydı (localStorage) Safari'dekinden ayrıdır; ilerleme Safari'den taşınmaz.

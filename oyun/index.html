@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Bouncing Notes</title>
+<!-- Telefona uygulama gibi kurulum + çevrimdışı oyun (PWA): manifest.webmanifest, sw.js -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon/ikon-180.png">
+<meta name="theme-color" content="#0d0b1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Bouncing Notes">
 <style>
   html, body { margin:0; height:100%; background:#0d0b1f; overflow:hidden; touch-action:none;
     -webkit-user-select:none; user-select:none; }
@@ -18,5 +26,9 @@
 <script src="bolumler.js"></script>
 <script src="cozumler.js"></script>
 <script src="oyun.js"></script>
+<script>
+  // file:// ile açınca service worker çalışmaz; yalnız http(s) üzerinde kaydet.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
 </body>
 </html>
