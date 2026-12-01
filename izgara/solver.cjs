@@ -13,7 +13,7 @@ function solveLevel(lv, maxMirrors = lv.mirrors, cap = 20000) {
   const all = [];
   (function rec(mirrors, decided, used) {
     if (all.length >= cap) return;
-    let last = null, white = null;
+    let last = null, white = null, btn = null;
     for (const v of vs) {
       let res;
       if (v.prism) {                                      // prizma: altın top beyazın ayrıldığı yerden doğar
@@ -35,6 +35,7 @@ function solveLevel(lv, maxMirrors = lv.mirrors, cap = 20000) {
       if (v.lv.bpm) { if (SN.bestBpm(v.lv, res) === null) return; }
       else if (v.lv.rhythm && !SN.rhythm(v.lv, res, v.lv.tempo).ok) return;
       if (v.prism && SN.entryOff(lv, white, res) !== 0) return;
+      if (v.trig && !(btn = SN.buttonFor(lv, white, res))) return;   // düğmeli düet: düğme için uygun kare olmalı
       if (!white) white = res;
       last = res;
     }
@@ -42,7 +43,7 @@ function solveLevel(lv, maxMirrors = lv.mirrors, cap = 20000) {
     if (lv.rhythm && bpm === null) return;                   // orantılı ama seçilebilir BPM yok
     const b = bpm || lv.tempo;
     const stars = vs.length > 1 ? 2 + (used <= lv.par ? 1 : 0) : SN.score(lv, last, used, b);   // çok topluda ritim zaten doğrulandı
-    all.push({ mirrors, used, bpm: b, stars, steps: last.steps.length - 1 });
+    all.push({ mirrors, used, bpm: b, stars, steps: last.steps.length - 1, ...(btn ? { btn } : {}) });
   })({}, new Set(), 0);
   return all;
 }

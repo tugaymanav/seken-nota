@@ -17,6 +17,7 @@
     1: 'Do#', 3: 'Re#', 4: 'Fa#', 5: 'Sol#', 6: 'Sib',
     R: "Re'", 8: "Re#'", M: "Mi'", F: "Fa'", 7: 'Fa#,', 2: 'Sol#,',
     e: 'Mib', A: 'Lab', X: "Mib'",
+    i: 'Mi,', c: "Do#'", k: 'Re,', G: "Sol'",
   };
   const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
   const MAX_STEPS = 200;
@@ -60,8 +61,9 @@
   function views(lv, g) {
     if (!lv.parts || lv.parts.length < 2) return [{ lv, g }];
     // prizmalı bölüm: altın topun başlangıcı beyazın yoluna bağlı (prismG), görünümde g yer tutucu
-    if (g.prisms && g.prisms.length) return lv.parts.map((p, b) => ({ lv: { ...lv, notes: p.notes, beats: p.beats }, g, prism: b > 0 }));
-    return lv.parts.map((p, b) => ({ lv: { ...lv, notes: p.notes, beats: p.beats }, g: { ...g, start: g.starts[b] } }));
+    if (g.prisms && g.prisms.length) return lv.parts.map((p, b) => ({ lv: { ...lv, notes: p.notes, beats: p.beats, lastBeat: p.lastBeat }, g, prism: b > 0 }));
+    // düğmeli düet: altın top kendi okundan, beyaz top düğmeye ilk girdiğinde kalkar (trig)
+    return lv.parts.map((p, b) => ({ lv: { ...lv, notes: p.notes, beats: p.beats, lastBeat: p.lastBeat }, g: { ...g, start: g.starts[b] }, trig: b > 0 }));
   }
 
   // Prizma: beyaz topun sonucundan altın topun ızgara görünümü (prizmada, sapmış yönle doğar).
@@ -78,10 +80,40 @@
     if (!res.pruned && !res.undecided) res.t0 = white.split.t;
     return res;
   }
-  // tüm topları benzet (oyun ve üretici): prizmalı bölümde altın top beyazdan sonra
-  function simAll(vs, mirrors) {
+  // Düğme (düet): oyuncu beyazın yoluna bir düğme koyar; altın top, beyaz top düğmenin karesine
+  // İLK girdiği adımda kalkar (res.t0, beyazın saatinde). Düğme yoksa ya da beyaz üstünden geçmezse
+  // altın top kalkmaz (outcome 'notrig'). Senkron bulmacanın parçası (prizmadaki giriş vuruşu gibi).
+  const NOTRIG = () => ({ steps: [], hits: [], outcome: 'notrig', gaps: [], got: 0, t0: 0 });
+  function firstEntry(white, key) {
+    if (!key) return null;
+    for (const s of white.steps) if (!s.bounce && s.r + ',' + s.c === key) return s.t;
+    return null;
+  }
+  // iki topun yolu verildiğinde düğmenin olması gereken kare (yoksa null): altın topun ilk notası
+  // beyazın ilk notasından tam `delay` adım sonra gelmeli ve beyaz o kareye o adımda ilk kez girmeli
+  function buttonFor(lv, white, gold) {
+    if (!white.hits.length || !gold.hits.length) return null;
+    const t0 = white.hits[0].t + lv.parts[1].delay - gold.hits[0].t;
+    if (t0 < 0) return null;
+    const s = white.steps.find(x => x.t === t0);
+    if (!s || s.bounce) return null;
+    const key = s.r + ',' + s.c;
+    return firstEntry(white, key) === t0 ? key : null;
+  }
+  // tüm topları benzet (oyun ve üretici): prizmalı bölümde altın top beyazdan sonra.
+  // Düğmeli düette btn = düğmenin karesi ("r,c"); btn verilmezse (undefined) altın top serbest benzetilir.
+  function simAll(vs, mirrors, btn) {
     const out = [];
-    vs.forEach((v, b) => out.push(v.prism ? simPrism(v, v.g, out[0], mirrors) : simulate(v.lv, v.g, mirrors)));
+    vs.forEach(v => {
+      if (v.prism) { out.push(simPrism(v, v.g, out[0], mirrors)); return; }
+      const res = simulate(v.lv, v.g, mirrors);
+      if (v.trig && btn !== undefined) {
+        const t0 = firstEntry(out[0], btn);
+        if (t0 === null) { out.push(NOTRIG()); return; }
+        res.t0 = t0;
+      }
+      out.push(res);
+    });
     return out;
   }
   // prizmalı bölümde altın top kanona doğru vuruşta mı giriyor: ilk notalar arası = gecikme (adım)
@@ -212,7 +244,7 @@
     return 1 + (!lv.rhythm || rhythm(lv, res, bpm).ok ? 1 : 0) + (used <= lv.par ? 1 : 0);
   }
 
-  const api = { NOTES, MIRRORS, DIRS2, PRISMS, turn, views, prismG, simPrism, simAll, entryOff, parse, simulate, rhythm, bestBpm, makePrune, score, placeable, MAX_STEPS, TOL, BPM_MIN, BPM_MAX, BPM_STEP };
+  const api = { NOTES, MIRRORS, DIRS2, PRISMS, turn, views, prismG, simPrism, simAll, entryOff, firstEntry, buttonFor, parse, simulate, rhythm, bestBpm, makePrune, score, placeable, MAX_STEPS, TOL, BPM_MIN, BPM_MAX, BPM_STEP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SN = api;
 })(this);

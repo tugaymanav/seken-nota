@@ -23,13 +23,25 @@ for (const n of Object.values(SN.NOTES)) {
 }
 // Ekranda gösterilen nota adı: C D E… ♯ ♭, ince oktav C', kalın oktav G,
 const INK = n => { const p = parseNote(n); return p && p.oct < 0 ? '#ffffff' : '#1b1530'; };   // kalın notalar koyu: yazı beyaz
-const NN = n => { const p = parseNote(n); return p ? LETTER[p.base] + (p.acc === '#' ? '♯' : p.acc === 'b' ? '♭' : '') + (p.oct > 0 ? "'" : p.oct < 0 ? ',' : '') : n; };
+// nota adı seçili sisteme göre (dil.js): C D E / Do Re Mi / C D H / До Ре Ми / ハニホ / 다라마 / 1 2 3 / Sa Re Ga
+const NN = n => { const p = parseNote(n); return p ? DIL.noteName(p.base, p.acc, p.oct, notation(), lang()) : n; };
+function ntext(n, x, y, size, col, weight = 800, align = 'center') { text(NN(n), x, y, size, col, weight, align, size * 2.2); }   // uzun adlar küçülür
 const GOLD = '#ffd43b', TEXT = '#f1efff', MUTED = '#9d97c7';
 
 // ---------- Kayıt ----------
 const KEY = 'sekenNota.dilim.v1';
 let save = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best) return { layouts: {}, tries: {}, assisted: {}, ear: {}, ...s }; } catch (e) {} return { best: {}, layouts: {}, tries: {}, assisted: {}, ear: {} }; })();
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+// ---- Dil ve nota sistemi (dil.js, dil-metin.js, dil-tr.js) ----
+const DIL = window.SN_DIL;
+if (!save.lang) { const nav = ((typeof navigator !== 'undefined' && navigator.language) || 'en').slice(0, 2).toLowerCase(); save.lang = DIL.LANGS.some(l => l.id === nav) ? nav : 'en'; }
+const lang = () => save.lang || 'en';
+const notation = () => save.notation || (DIL.LANGS.find(l => l.id === lang()) || DIL.LANGS[0]).notation;
+function tr(s, ...a) { const tb = DIL.STR[lang()]; let r = (tb && tb[s]) || s; a.forEach((v, i) => { r = r.split('{' + i + '}').join(String(v)); }); return r; }
+const tx = s => DIL.convertNotes(s, notation(), lang());        // metindeki harf notalarını seçili sisteme çevir
+function lvText(L) { const tb = DIL.LEVEL_TEXT[lang()], e = tb && tb[L.id]; return { title: e ? e[0] : L.title, intro: (e ? e.slice(1) : L.intro || []).map(tx) }; }
+const MUSIC_FACTS = () => (window.SN_MUSIC ? window.SN_MUSIC.FACTS : []);
+const factText = i => tx(((DIL.FACTS_TEXT[lang()] || [])[i]) || MUSIC_FACTS()[i] || '');
 // açık: öncekini bitirdiysen, ya da bu ya da sonraki bir bölümü bitirdiysen (araya yeni bölüm eklenince ilerleme kilitlenmesin)
 // Test modu: index.html?all → tüm bölümler, şarkılar ve sesler açık. Kayda yazılmaz; adresten kaldırınca normale döner.
 const ALL_OPEN = (() => { try { return new URLSearchParams(location.search).has('all'); } catch (e) { return false; } })();
@@ -132,20 +144,25 @@ function pluck(a, f, bright, decay) {
   if (mx > 0) for (let i = 0; i < len; i++) d[i] /= mx;
   return (KS[key] = buf);
 }
+// uzun nota (0.6 sn üstü): vurmalı/telli seslerde ana ses süre boyunca hafifçe tutulur, sonra söner
+const ringHold = dur => (dur > 0.6 ? dur - 0.3 : 0);
 const SYNTH = {
-  box(a, f, vol, t) {                                        // müzik kutusu: çan gibi sinüsler
-    osc(a, 'sine', f, t, t + 1.4, env(a, t, vol, 0.004, 0, 1.3));
+  box(a, f, vol, t, dur) {                                   // müzik kutusu: çan gibi sinüsler
+    const h = ringHold(dur);
+    osc(a, 'sine', f, t, t + 1.4 + h, env(a, t, vol, 0.004, h, 1.3, h ? 0.45 : 1));
     osc(a, 'sine', f * 4, t, t + 0.25, env(a, t, vol * 0.2, 0.002, 0, 0.18));
     osc(a, 'triangle', f * 2, t, t + 0.55, env(a, t, vol * 0.1, 0.003, 0, 0.5));
   },
-  piano(a, f, vol, t) {                                      // piyano: harmonikler, tizler hızlı söner, çekiç sesi
+  piano(a, f, vol, t, dur) {                                 // piyano: harmonikler, tizler hızlı söner, çekiç sesi
+    const h = ringHold(dur);
     const lp = a.createBiquadFilter(); lp.type = 'lowpass';
     lp.frequency.setValueAtTime(Math.min(9000, f * 9), t); lp.frequency.exponentialRampToValueAtTime(Math.max(400, f * 2.5), t + 0.6);
-    const g = env(a, t, vol * 0.9, 0.003, 0, 2.4); lp.connect(g);
-    [[1, 1], [2, 0.5], [3, 0.22], [4, 0.12], [5, 0.05]].forEach(([h, amp], i) => {
-      const pg = a.createGain(); pg.gain.setValueAtTime(amp, t); pg.gain.exponentialRampToValueAtTime(amp * 0.02, t + 2.2 / (1 + i * 0.8));
-      pg.connect(lp); osc(a, i ? 'sine' : 'triangle', f * h, t, t + 2.5, pg, i ? 0 : 3);
-      if (!i) osc(a, 'sine', f, t, t + 2.5, pg, -3);
+    const g = env(a, t, vol * 0.9, 0.003, h, 2.4, h ? 0.5 : 1); lp.connect(g);
+    const hold = h;
+    [[1, 1], [2, 0.5], [3, 0.22], [4, 0.12], [5, 0.05]].forEach(([hm, amp], i) => {
+      const pg = a.createGain(); pg.gain.setValueAtTime(amp, t); pg.gain.exponentialRampToValueAtTime(amp * 0.02, t + 2.2 / (1 + i * 0.8) + hold * 0.6);
+      pg.connect(lp); osc(a, i ? 'sine' : 'triangle', f * hm, t, t + 2.5 + hold, pg, i ? 0 : 3);
+      if (!i) osc(a, 'sine', f, t, t + 2.5 + hold, pg, -3);
     });
     const n = a.createBufferSource(), bp = a.createBiquadFilter(); n.buffer = noise(a); bp.type = 'bandpass'; bp.frequency.value = 2600;
     n.connect(bp); bp.connect(env(a, t, vol * 0.08, 0.001, 0, 0.03)); n.start(t); n.stop(t + 0.05);
@@ -155,10 +172,10 @@ const SYNTH = {
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
     src.connect(lp); lp.connect(env(a, t, vol * 1.1, 0.002, 0.2, 1.5)); src.start(t);
   },
-  harp(a, f, vol, t) {                                       // arp: parlak tel, uzun tını
-    const src = a.createBufferSource(); src.buffer = pluck(a, f, 0.8, 2.6);
+  harp(a, f, vol, t, dur) {                                  // arp: parlak tel, uzun tını
+    const src = a.createBufferSource(), h = ringHold(dur); src.buffer = pluck(a, f, 0.8, 2.6);
     src.connect(env(a, t, vol * 0.9, 0.002, 0.3, 2.2)); src.start(t);
-    osc(a, 'sine', f, t, t + 2, env(a, t, vol * 0.25, 0.01, 0, 1.8));
+    osc(a, 'sine', f, t, t + 2 + h, env(a, t, vol * 0.25, 0.01, h, 1.8, h ? 0.6 : 1));
   },
   violin(a, f, vol, t, dur) {                                // keman: testere dişi, yavaş giriş, titreşim
     const hold = Math.max(0.12, dur - 0.1), end = t + 0.09 + hold + 0.3;
@@ -190,24 +207,28 @@ const SYNTH = {
       const pg = a.createGain(); pg.gain.value = amp; pg.connect(g); osc(a, 'sine', f * h, t, end, pg);
     });
   },
-  marimba(a, f, vol, t) {                                    // marimba: tahta tını, kısa
-    osc(a, 'sine', f, t, t + 0.8, env(a, t, vol, 0.002, 0, 0.7));
+  marimba(a, f, vol, t, dur) {                               // marimba: tahta tını, kısa
+    const h = ringHold(dur);
+    osc(a, 'sine', f, t, t + 0.8 + h, env(a, t, vol, 0.002, h, 0.7, h ? 0.35 : 1));
     osc(a, 'sine', f * 4, t, t + 0.15, env(a, t, vol * 0.25, 0.001, 0, 0.09));
     osc(a, 'sine', f * 10, t, t + 0.05, env(a, t, vol * 0.05, 0.001, 0, 0.03));
   },
-  celesta(a, f, vol, t) {                                    // çelesta: yumuşak çan, oktav üstü hafif
-    osc(a, 'sine', f, t, t + 1.3, env(a, t, vol * 0.8, 0.003, 0, 1.2));
+  celesta(a, f, vol, t, dur) {                               // çelesta: yumuşak çan, oktav üstü hafif
+    const h = ringHold(dur);
+    osc(a, 'sine', f, t, t + 1.3 + h, env(a, t, vol * 0.8, 0.003, h, 1.2, h ? 0.45 : 1));
     osc(a, 'sine', f * 2, t, t + 0.6, env(a, t, vol * 0.3, 0.002, 0, 0.5));
     osc(a, 'sine', f * 3.01, t, t + 0.2, env(a, t, vol * 0.08, 0.001, 0, 0.15));
   },
-  kalimba(a, f, vol, t) {                                    // kalimba: tıngırtı + uyumsuz üst ses
-    const o = osc(a, 'sine', f, t, t + 1, env(a, t, vol, 0.002, 0, 0.9));
+  kalimba(a, f, vol, t, dur) {                               // kalimba: tıngırtı + uyumsuz üst ses
+    const h = ringHold(dur);
+    const o = osc(a, 'sine', f, t, t + 1 + h, env(a, t, vol, 0.002, h, 0.9, h ? 0.4 : 1));
     o.frequency.setValueAtTime(f * 1.01, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.02);
     osc(a, 'sine', f * 5.4, t, t + 0.1, env(a, t, vol * 0.18, 0.001, 0, 0.07));
     osc(a, 'triangle', f * 2, t, t + 0.3, env(a, t, vol * 0.08, 0.002, 0, 0.25));
   },
-  steel(a, f, vol, t) {                                      // çelik davul: parlak, hafif kayık harmonikler
-    osc(a, 'sine', f, t, t + 1.3, env(a, t, vol * 0.7, 0.004, 0.05, 1.1));
+  steel(a, f, vol, t, dur) {                                 // çelik davul: parlak, hafif kayık harmonikler
+    const h = ringHold(dur);
+    osc(a, 'sine', f, t, t + 1.3 + h, env(a, t, vol * 0.7, 0.004, Math.max(0.05, h), 1.1, h ? 0.5 : 1));
     osc(a, 'sine', f * 2.005, t, t + 0.9, env(a, t, vol * 0.4, 0.004, 0.02, 0.8));
     osc(a, 'sine', f * 3.02, t, t + 0.4, env(a, t, vol * 0.15, 0.003, 0, 0.35));
     osc(a, 'sine', f * 0.5, t, t + 0.25, env(a, t, vol * 0.12, 0.003, 0, 0.2));
@@ -233,12 +254,13 @@ const SYNTH = {
 const LOUD = { box: 1, piano: 0.6, guitar: 1.8, harp: 1.8, violin: 1.15, flute: 0.8, trumpet: 1.7, organ: 1, marimba: 1.3, chip: 2.2, celesta: 1.1, kalimba: 1.1, steel: 1, choir: 1.2 };
 function playNote(f, vol = 0.42, when = 0, dur = 0.45, inst) {
   const a = ac(), t = a.currentTime + Math.max(0, when), id = inst || instrument().id;
-  SYNTH[id](a, f, vol * LOUD[id], t, Math.min(1.6, dur));
+  SYNTH[id](a, f, vol * LOUD[id], t, Math.min(4, dur));
 }
 const playShatter = when => { [2600, 3400, 4100, 5300].forEach((f, i) => tone('square', f, 0.03, 0.001, 0.12 + i * 0.03, when + i * 0.018)); tone('sawtooth', 90, 0.1, 0.005, 0.2, when); };
 const playBuzz = when => { tone('sawtooth', 98, 0.1, 0.01, 0.3, when); tone('sawtooth', 104, 0.08, 0.01, 0.3, when); };
 const playSplit = when => { [1568, 1976, 2349, 3136].forEach((f, i) => tone('sine', f, 0.05, 0.002, 0.35, when + i * 0.03)); };   // prizma: ışıltı
 const playKnock = when => tone('triangle', 150, 0.16, 0.002, 0.08, when);
+const playPress = when => { tone('square', 520, 0.04, 0.002, 0.05, when); tone('sine', 880, 0.08, 0.002, 0.14, when + 0.03); };   // düğmeye basıldı
 const playClick = (when = 0) => tone('square', 1900, 0.02, 0.001, 0.03, when);
 const playPop = (when = 0) => { tone('sine', 660, 0.12, 0.002, 0.09, when); tone('sine', 990, 0.06, 0.002, 0.07, when + 0.03); };
 const playStar = (i, when = 0) => { playNote(FREQ.Do * [2, 2.5, 3][i], 0.3, when); tone('sine', FREQ.Do * [4, 5, 6][i], 0.06, 0.002, 0.6, when); };
@@ -267,8 +289,20 @@ function shade(hex, k) {                                 // k<0 koyulaştır, k>
   const f = v => Math.round(v + (t - v) * p);
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
-function text(s, x, y, size, col, weight = 600, align = 'center') {
-  ctx.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; ctx.fillStyle = col; ctx.textAlign = align; ctx.fillText(s, x, y);
+function text(s, x, y, size, col, weight = 600, align = 'center', maxW) {
+  ctx.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; ctx.fillStyle = col; ctx.textAlign = align;
+  // ekrandan taşmasın (uzun çeviriler): ortalı metin en çok ekran genişliği, verilirse maxW
+  const mw = maxW || (align === 'center' ? W - 20 : W - x - 10), tw = ctx.measureText(s).width;
+  if (tw > mw && mw > 0) ctx.font = `${weight} ${size * mw / tw}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillText(s, x, y);
+}
+// sözcük kaydırma: metni en çok maxW genişliğinde satırlara böler
+function wrapText(s, maxW, size, weight = 500) {
+  ctx.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`;
+  const out = []; let ln = '';
+  for (const w of s.split(' ')) { const t = ln ? ln + ' ' + w : w; if (ln && ctx.measureText(t).width > maxW) { out.push(ln); ln = w; } else ln = t; }
+  if (ln) out.push(ln);
+  return out;
 }
 
 // tıklanabilir bölgeler: her karede yeniden kurulur; modal açılınca alttakiler silinir
@@ -339,49 +373,7 @@ function drawFade(now) {
   ctx.fillStyle = `rgba(8,6,20,${Math.max(0, Math.min(1, a))})`; ctx.fillRect(0, 0, W, H);
 }
 
-// ================= BAŞLIK =================
-function drawTitle(now) {
-  drawSky(now);
-  const t = now / 1000;
-  // logo
-  ctx.save(); ctx.shadowColor = '#b197fc'; ctx.shadowBlur = 24;
-  text('Bouncing', W / 2, 210, 64, TEXT, 800);
-  text('Notes', W / 2, 276, 64, GOLD, 800);
-  ctx.restore();
-  text('guide the ball · play the tune', W / 2, 312, 15, MUTED, 500);
-  // nota kareleri üstünde seken top
-  const notes = ['Do', 'Re', 'Mi', 'Fa', 'Sol'], s = 52, x0 = W / 2 - s * 2.5, y0 = 440;
-  const per = 0.42, ph = t / per, i = Math.floor(ph) % 5, f = ph - Math.floor(ph);
-  notes.forEach((n, k) => {
-    const hit = k === i && f < 0.25, lift = hit ? 4 * (1 - f / 0.25) : 0;
-    rr(x0 + k * s + 4, y0 + 4 + lift, s - 8, s - 8, 12); ctx.fillStyle = shade(COL[n], -0.45); ctx.fill();
-    rr(x0 + k * s + 4, y0 + lift, s - 8, s - 8, 12); ctx.fillStyle = hit ? shade(COL[n], 0.3) : COL[n]; ctx.fill();
-    text(NN(n), x0 + k * s + s / 2, y0 + s / 2 + 1 + lift, 15, INK(n), 700);
-  });
-  const bx = x0 + (i + f) * s + s / 2, by = y0 - 18 - Math.sin(f * Math.PI) * 46;
-  ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 18; circle(bx, by, 9); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
-  // başla düğmesi
-  const pulse = 1 + Math.sin(t * 3) * 0.03;
-  ctx.save(); ctx.translate(W / 2, 590); ctx.scale(pulse, pulse);
-  bigButton(-110, -32, 220, 64, 'Play', GOLD);
-  ctx.restore();
-  region(W / 2 - 110, 558, 220, 64, () => { ac(); playPop(); browse = null; go(() => { mapSong = currentSong(); scene = 'map'; }); });
-  // ses seçici: ‹ ad › tüm sesleri gezer, her biri kısa bir arpejle dinlenir (kilitliler de: almadan önce duy).
-  // Açık ses seçilir; kilitli seste ortaya dokununca satın alma paneli açılır.
-  const ins = browse || instrument(), open = soundOpen(ins);
-  rr(W / 2 - 120, 650, 240, 46, 23); ctx.fillStyle = open ? '#ffffff12' : '#ffffff08'; ctx.fill();
-  text('‹', W / 2 - 98, 681, 24, MUTED, 700); text('›', W / 2 + 98, 681, 24, MUTED, 700);
-  text(`${open ? ins.icon : '🔒'} ${ins.name}`, W / 2, 680, 17, open ? TEXT : '#a39dcf', 700);
-  if (open) text(`sound · ${INSTRUMENTS.filter(soundOpen).length}/${INSTRUMENTS.length} unlocked`, W / 2, 716, 11, '#6f69a0', 600);
-  else if (ins.ear) text(`👂 ${ins.ear} ear stars to unlock (${earStars()} now) · Ear mode only`, W / 2, 716, 11, '#8ce99a', 600);
-  else text(`★ ${ins.stars} to unlock (${totalStars()} now) · tap to buy ${ins.price}`, W / 2, 716, 11, '#ffd8a8', 600);
-  region(W / 2 - 120, 650, 70, 46, () => cycleInstrument(-1));
-  region(W / 2 + 50, 650, 70, 46, () => cycleInstrument(1));
-  region(W / 2 - 50, 650, 100, 46, () => open ? cycleInstrument(1) : ins.ear ? (silence(), arpeggio(ins.id)) : (playPop(), shop = { it: ins, at: performance.now() }));
-  text(`${MAIN_SONGS.length} songs · ${MAIN_LV.length} levels · prototype`, W / 2, H - 28, 12, '#5d5788', 500);
-  if (ALL_OPEN) text('TEST MODE · everything unlocked', W / 2, H - 46, 12, GOLD, 700);
-  if (shop) drawShop(now);
-}
+// ================= BAŞLIK: ana ekran menu.js'te (drawTitle) =================
 let browse = null, shop = null;                            // browse: başlıkta göz atılan ses (kilitli olabilir)
 const arpeggio = id => ['Do', 'Mi', 'Sol', "Do'"].forEach((x, k) => playNote(FREQ[x], 0.38, 0.03 + k * 0.16, k === 3 ? 0.6 : 0.16, id));
 function cycleInstrument(d, onlyOpen = false) {           // onlyOpen: harita simgesi yalnız açık sesleri gezer
@@ -398,12 +390,12 @@ function drawShop(now) {                                   // satın alma paneli
   rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
   text(it.icon, W / 2, y + 62, 40, TEXT, 500);
   text(it.name, W / 2, y + 100, 24, TEXT, 800);
-  text(`Unlocks free at ★ ${it.stars} · you have ${totalStars()}`, W / 2, y + 128, 13, MUTED, 600);
-  text('prototype: no real payment', W / 2, y + 150, 11, '#6f69a0', 600);
+  text(tr('Unlocks free at ★ {0} · you have {1}', it.stars, totalStars()), W / 2, y + 128, 13, MUTED, 600);
+  text(tr('prototype: no real payment'), W / 2, y + 150, 11, '#6f69a0', 600);
   modal(() => { shop = null; });
-  rr(x + 20, y + h - 76, 110, 52, 26); ctx.fillStyle = '#3a3270'; ctx.fill(); text('Cancel', x + 75, y + h - 43, 16, TEXT, 700);
+  rr(x + 20, y + h - 76, 110, 52, 26); ctx.fillStyle = '#3a3270'; ctx.fill(); text(tr('Cancel'), x + 75, y + h - 43, 16, TEXT, 700);
   region(x + 20, y + h - 76, 110, 52, () => { playClick(); shop = null; });
-  bigButton(x + 142, y + h - 76, w - 162, 52, `Buy ${it.price}`, GOLD);
+  bigButton(x + 142, y + h - 76, w - 162, 52, tr('Buy {0}', it.price), GOLD);
   region(x + 142, y + h - 76, w - 162, 52, () => {
     save.owned = save.owned || {}; save.owned[it.id] = true; save.instrument = it.id; persist();
     shop = null; browse = null; silence(); arpeggio(it.id); playStar(2, 0.7);
@@ -414,7 +406,9 @@ function bigButton(x, y, w, h, label, col, tcol = '#1b1530') {
   rr(x, y + 5, w, h, h / 2); ctx.fillStyle = shade(col, -0.45); ctx.fill();
   rr(x, y, w, h, h / 2); ctx.fillStyle = col; ctx.fill();
   rr(x + 8, y + 5, w - 16, h * 0.35, h / 4); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
-  text(label, x + w / 2, y + h / 2 + 8, 24, tcol, 800);
+  ctx.font = `800 24px "Segoe UI", system-ui, sans-serif`;
+  const sz = Math.min(24, 24 * (w - 28) / Math.max(1, ctx.measureText(label).width));   // uzun çeviriler sığsın
+  text(label, x + w / 2, y + h / 2 + sz / 3, sz, tcol, 800);
 }
 
 // ================= HARİTA =================
@@ -423,11 +417,35 @@ const SONG_HUE = { star: '#b197fc', moon: '#74c0fc', lamb: '#8ce99a', fj: '#ffa9
   dd: '#a9e34b', lb: '#4dd4ac', ab: '#ffd8a8', row: '#91a7ff', saints: '#ffc078', sus: '#e599f7', mice: '#c0eb75', morning: '#ffe066', elise: '#99e9f2', mk: '#ff922b',
   prizma: '#e599f7', sakura: '#fcc2d7', wish: '#ff8787', silent: '#a5d8ff', turca: '#ffa94d', canon: '#d0bfff',
   oldman: '#ffd43b', alouette: '#ffa8a8', spider: '#b2f2bb', michael: '#74c0fc', birthday: '#f783ac', camptown: '#ffc078', deck: '#69db7c', joy: '#ffe066',
-  cucaracha: '#ff922b', sailor: '#4dabf7', scarborough: '#a9e34b', goinhome: '#e9c46a', swan: '#e7f5ff', cancan: '#ff6b6b', prelude: '#91a7ff', fifth: '#ff8787' };
+  cucaracha: '#ff922b', sailor: '#4dabf7', scarborough: '#a9e34b', goinhome: '#e9c46a', swan: '#e7f5ff', cancan: '#ff6b6b', prelude: '#91a7ff', fifth: '#ff8787',
+  ent2: '#ffd8a8', turca2: '#ffa94d', turca3: '#ffa94d', 'full:turca': '#ffa94d', 'full:ent': '#ffd8a8' };
 const songLevels = id => LEVELS.map((l, i) => ({ l, i })).filter(x => x.l.song === id);
 const songDone = id => songLevels(id).every(x => save.best[x.l.id]);
 const songOpen = si => ALL_OPEN || !!SONGS[si].earOnly || si === 0 || songDone(SONGS[si - 1].id) || SONGS.slice(si).some(x => songLevels(x.id).some(y => save.best[y.l.id]));
 let mapSong = 0, mapSlide = 0, mapTip = null;
+
+// ---- Çıkartmalar ve çok parçalı eserler (muzik.js; bolumler.js SERIES) ----
+// Çıkartma şarkı başına; çok parçalı eserde (Turkish March I–III, The Entertainer I–II) seri başına, bütün parçalar bitince.
+const MUSIC = window.SN_MUSIC || { FACTS: [], GROUPS: [], STICKERS: {} }, SERIES = window.SN_SERIES || {};
+const stickerKey = id => (SONG[id] && SONG[id].series) || id;
+const stickerDone = key => (SERIES[key] ? SERIES[key].parts.every(songDone) : !!SONG[key] && songDone(key));
+const stickerTitle = key => (SERIES[key] ? SERIES[key].title : SONG[key] ? SONG[key].title : key);
+const stickerCount = () => Object.keys(MUSIC.STICKERS).filter(stickerDone).length;
+// Eserin tamamı: parçaların cümleleri art arda; ödül çalımı için yapay şarkı ('full:turca'), SONGS listesinde yok
+for (const [id, se] of Object.entries(SERIES)) {
+  const first = SONG[se.parts[0]], phrases = {}, order = [], partOf = [];
+  se.full.forEach(([sid, p], i) => { phrases['p' + i] = SONG[sid].phrases[p]; order.push('p' + i); partOf.push(se.parts.indexOf(sid) + 1); });
+  const chords = [...new Set(se.parts.slice().reverse().flatMap(sid => SONG[sid].chords || []))];   // ilk akor = bitişin toniği (son parça)
+  SONG['full:' + id] = { id: 'full:' + id, title: se.title, tempo: first.tempo, meter: first.meter, pickup: first.pickup,
+    chords: chords.length ? chords : undefined, phrases, order, partOf, full: id };
+}
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+// ödül şeridindeki kutu etiketi: o kısmı çalan bölümün numarası (yoksa cümle harfi); eserin tamamında parça no.
+function partLabel(s, p, i) {
+  if (s.partOf) return ROMAN[s.partOf[i]] || String(s.partOf[i]);
+  const L = LEVELS.findIndex(l => l.song === s.id && l.phrase === p && !l.earOnly);
+  return L >= 0 ? String(levelNo(L)) : p;
+}
 const showMapTip = msg => { mapTip = { msg, at: performance.now() }; };
 const earStars = () => { const e = save.ear || (save.ear = {}); return LEVELS.reduce((a, l) => a + (e[l.id] ? e[l.id].stars : 0), 0); };
 function currentSong() {                                   // ilk bitmemiş şarkı
@@ -449,7 +467,7 @@ function drawMap(now) {
   ctx.save(); ctx.translate(mapSlide * 60, 0); ctx.globalAlpha = 1 - Math.abs(mapSlide);
   mapSlide *= 0.8; if (Math.abs(mapSlide) < 0.01) mapSlide = 0;
   text(s.title + (songEarDone(s.id) ? ' 🏅' : ''), W / 2, 112, 28, TEXT, 800);
-  text(s.earOnly ? 'Ear Master · unlocked with ear stars' : `Song ${mapSong + 1}/${MS.length}`, W / 2, 138, 14, hue, 700);
+  text(s.earOnly ? tr('Ear Master · unlocked with ear stars') : tr('Song {0}/{1}', mapSong + 1, MS.length), W / 2, 138, 14, hue, 700);
   const lvls = songLevels(s.id), n = lvls.length;
   const pts = lvls.map((_, k) => nodePos(k, n));
   ctx.save(); ctx.setLineDash([2, 10]); ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff30';
@@ -466,7 +484,7 @@ function drawMap(now) {
     if (op) text(String(levelNo(i)), x, y + bob + 10, 26, '#1b1530', 800);
     else if (l.earOnly) { text('🔒', x, y - 2, 16, '#fff', 500); text(`👂${l.earStars}`, x, y + 18, 12, '#8ce99a', 800); }
     else text('🔒', x, y + 8, 20, '#fff', 500);
-    text(l.title, x, y + r + (best ? 40 : 22), 12, op ? '#cfc9f2' : '#4d4778', 600);
+    text(lvText(l).title, x, y + r + (best ? 40 : 22), 12, op ? '#cfc9f2' : '#4d4778', 600);
     if (best) for (let q = 0; q < 3; q++) star(x - 20 + q * 20, y + r + 16, 8, q < best.stars ? (best.assisted ? '#8d88ad' : GOLD) : '#3a3360');
     if (l.isNew && op && !best && !earMode) { rr(x + 16, y - r - 6, 44, 18, 9); ctx.fillStyle = GOLD; ctx.fill(); text('NEW', x + 38, y - r + 7, 10, '#1b1530', 800); }
     if (op && !fade) region(x - r, y - r, r * 2, r * 2, () => { playPop(); go(() => startLevel(i)); });
@@ -474,22 +492,31 @@ function drawMap(now) {
   });
   if (!open) {
     rr(50, 330, W - 100, 90, 20); ctx.fillStyle = '#0c0a1ee0'; ctx.fill();
-    text('🔒 Locked', W / 2, 365, 20, TEXT, 800);
-    text(`Finish "${SONGS[mapSong - 1].title}" first`, W / 2, 395, 14, MUTED, 600);
+    text(tr('🔒 Locked'), W / 2, 365, 20, TEXT, 800);
+    text(tr('Finish "{0}" first', SONGS[mapSong - 1].title), W / 2, 395, 14, MUTED, 600);
   }
   ctx.restore();
   // şarkı bitince tamamını dinle
   const badge = songEarDone(s.id);
-  if (songDone(s.id) || badge) {
+  const wholeOk = s.series && !earMode && stickerDone(s.series);   // çok parçalı eser bitti: tamamını da dinle
+  if (wholeOk) {
+    rr(W / 2 - 184, 724, 176, 42, 21); ctx.fillStyle = '#ffffff14'; ctx.fill();
+    text(tr('🎵 This part'), W / 2 - 96, 751, 15, GOLD, 700);
+    region(W / 2 - 184, 724, 176, 42, () => { playPop(); go(() => startReward(s.id, false, false)); });
+    rr(W / 2 + 8, 724, 176, 42, 21); ctx.fillStyle = '#ffd43b22'; ctx.fill();
+    text(tr('🎼 Whole piece'), W / 2 + 96, 751, 15, GOLD, 700);
+    region(W / 2 + 8, 724, 176, 42, () => { playPop(); go(() => startReward('full:' + s.series, false, false)); });
+  } else if (songDone(s.id) || badge) {
     rr(W / 2 - 92, 698, 184, 46, 23); ctx.fillStyle = badge ? '#ffd43b22' : '#ffffff14'; ctx.fill();
-    text(badge ? '🏅 Hear the song' : '🎵 Hear the song', W / 2, 727, 16, GOLD, 700);
+    text(badge ? tr('🏅 Hear the song') : tr('🎵 Hear the song'), W / 2, 727, 16, GOLD, 700);
     region(W / 2 - 92, 698, 184, 46, () => { playPop(); go(() => startReward(s.id, false, badge)); });
-  }
+  } else if (s.series && !earMode) text(tr('Part {0} of {1} · finish all for the whole piece', ROMAN[s.part], SERIES[s.series].parts.length), W / 2, 727, 12, MUTED, 600);
   // üst çubuk
   roundIcon(36, 39, 18, '‹', () => go(() => { scene = 'title'; }));
   roundIcon(80, 39, 18, instrument().icon, () => cycleInstrument(1, true));   // ses: dokun → sıradaki açık ses
+  if (!earMode) roundIcon(earUnlocked() ? 168 : 124, 39, 18, '📒', () => { playPop(); album = { at: performance.now(), sel: null }; go(() => { scene = 'album'; }); });
   if (earUnlocked()) {                                       // kulak modu anahtarı
-    roundIcon(124, 39, 18, '👂', () => { earMode = !earMode; playPop(); showMapTip(earMode ? 'Ear mode · replay solved levels without colours' : 'Ear mode off'); }, earMode ? '#2f9e44' : '#ffffff18');
+    roundIcon(124, 39, 18, '👂', () => { earMode = !earMode; playPop(); showMapTip(earMode ? tr('Ear mode · replay solved levels without colours') : tr('Ear mode off')); }, earMode ? '#2f9e44' : '#ffffff18');
   }
   rr(W - 104, 22, 86, 34, 17); ctx.fillStyle = earMode ? '#2f9e4433' : '#ffffff12'; ctx.fill();
   if (earMode) { text('👂', W - 84, 45, 15, TEXT, 600); text(`${earStars()}/${LEVELS.length * 3}`, W - 52, 45, 15, TEXT, 700); }
@@ -520,58 +547,113 @@ let li = 0, LV = null, G = null, mirrors = {}, placedAt = {}, pv = null;
 // Stok save.jokers; başta 3 💡 + 1 🔑, şarkı bitince +1 💡, ödüllü reklam +1 💡, paket $0.99 (prototip: ödeme yok).
 const SOLS = window.SN_SOLS || {};
 let hinted = {}, jokerUsed = false, jokerPanel = null;
-const jokers = () => (save.jokers = save.jokers || { hint: 3, solve: 1 });
+// Jokerler ve bonuslar tek envanterde (save.jokers). Bonuslar (2 Aralık 2026): 💥 bomba fazla notaların yarısını patlatır,
+// 🪞 bu girişte +1 ayna, 🎯 çözümün ilk 3 notasının karesini gösterir, ☀️ sisli bölümde sisi kaldırır.
+// Hepsi bu girişte yıldızları griler (sıralamaya girmez). Hediye: her 10 yeni bölümde rastgele bonus, her 50'de 💡; günlük hediye menu.js.
+const BOOSTS = ['bomb', 'mirror', 'finder', 'sun'];
+const jokers = () => { const j = save.jokers = save.jokers || { hint: 3, solve: 1 }; BOOSTS.forEach(k => { if (j[k] === undefined) j[k] = 1; }); return j; };
+let extraMirrors = 0, finderOn = false, fogCleared = false;
+const lim = () => LV.mirrors + extraMirrors;                // ayna sınırı (🪞 bonusla artar)
 const jokerCount = k => (ALL_OPEN ? Infinity : jokers()[k]);
 const jokerTake = k => { if (!ALL_OPEN) jokers()[k]--; jokerUsed = true; persist(); };
 function useHint() {
-  const sol = SOLS[LV.id]; if (!sol) { showBanner('No hint for this level', MUTED); return false; }
+  const full = SOLS[LV.id]; if (!full) { showBanner(tr('No hint for this level'), MUTED); return false; }
+  const sol = solMirrors(full), btnWrong = trigLv() && full.btn && btn !== full.btn;
   const need = Object.keys(sol).filter(k => mirrors[k] !== sol[k]);
   const extra = Object.keys(mirrors).filter(k => sol[k] !== mirrors[k]);
-  if (!need.length && !extra.length) { showBanner('Already solved · press ▶', '#8ce99a'); return false; }
+  if (!need.length && !extra.length && !btnWrong) { showBanner(tr('Already solved · press ▶'), '#8ce99a'); return false; }
   jokerTake('hint');
-  if (!need.length) { extra.forEach(k => delete mirrors[k]); showBanner('💡 Removed the extra mirrors', GOLD); }
-  else {
+  if (!need.length && extra.length) { extra.forEach(k => delete mirrors[k]); showBanner(tr('💡 Removed the extra mirrors'), GOLD); }
+  else if (!need.length) {                                    // aynalar doğru: düğmeyi yerine koy
+    btn = full.btn; const [r, c] = btn.split(',').map(Number); burst(cx(c), cy(r), GOLD, 18, 180);
+    showBanner(tr('💡 The 🔘 button is in place'), GOLD);
+  } else {
     const k = need[0];                                       // yol sırasıyla ilk eksik ayna
-    if (!mirrors[k] && used() >= LV.mirrors && extra.length) delete mirrors[extra.find(e => e !== k) || extra[0]];
+    if (!mirrors[k] && used() >= lim() && extra.length) delete mirrors[extra.find(e => e !== k) || extra[0]];
     mirrors[k] = sol[k]; hinted[k] = true; placedAt[k] = performance.now();
     const [r, c] = k.split(',').map(Number); burst(cx(c), cy(r), GOLD, 18, 180);
-    showBanner('💡 One mirror placed · it is locked', GOLD);
+    showBanner(tr('💡 One mirror placed · it is locked'), GOLD);
   }
   win = null; lastRun = null; refresh(); playStar(1); return true;
 }
 function useSolve() {
-  const sol = SOLS[LV.id]; if (!sol) { showBanner('No solution for this level', MUTED); return false; }
+  const full = SOLS[LV.id]; if (!full) { showBanner(tr('No solution for this level'), MUTED); return false; }
   jokerTake('solve');
+  const sol = solMirrors(full); if (trigLv() && full.btn) btn = full.btn;
   mirrors = { ...sol }; hinted = {}; Object.keys(sol).forEach(k => { hinted[k] = true; placedAt[k] = performance.now(); });
-  win = null; lastRun = null; refresh(); playStar(2); showBanner('🔑 Full solution · press ▶', GOLD);
+  win = null; lastRun = null; refresh(); playStar(2); showBanner(tr('🔑 Full solution · press ▶'), GOLD);
   return true;
 }
+// ---- Bonuslar ----
+const boostName = k => ({ hint: tr('Mirror hint'), solve: tr('Full solution'), bomb: tr('Note bomb'), mirror: tr('Extra mirror'), finder: tr('Note finder'), sun: tr('Clear the fog') })[k];
+const BOOST_ICON = { hint: '💡', solve: '🔑', bomb: '💥', mirror: '🪞', finder: '🎯', sun: '☀️' };
+// çözüm yolunun kareleri ve notaları (bomba ve bulucu için)
+function solPath() {
+  const full = SOLS[LV.id]; if (!full) return null;
+  const rs = SN.simAll(VS, solMirrors(full));
+  return rs.every(r => r.outcome === 'ok') ? rs : null;
+}
+function useBomb() {
+  const rs = solPath(); if (!rs) { showBanner(tr('Not available on this level'), MUTED); return false; }
+  const keep = new Set(rs.flatMap(r => r.steps.map(s => s.r + ',' + s.c)));
+  const cand = [];
+  for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) if (G.cells[r][c].note && !keep.has(r + ',' + c)) cand.push([r, c]);
+  if (!cand.length) { showBanner(tr('No extra notes to clear'), MUTED); return false; }
+  jokerTake('bomb');
+  cand.sort(() => Math.random() - 0.5).slice(0, Math.ceil(cand.length / 2)).forEach(([r, c], i) => {
+    const col = COL[G.cells[r][c].note]; G.cells[r][c].note = null; delete mirrors[r + ',' + c];
+    setTimeout(() => { burst(cx(c), cy(r), col, 16, 200); playShatter(0); }, i * 60);
+  });
+  shake = 0.6; win = null; lastRun = null; refresh();
+  showBanner(tr('💥 Half of the extra notes are gone'), GOLD); return true;
+}
+function useMirrorBoost() { jokerTake('mirror'); extraMirrors++; playStar(1); showBanner(tr('🪞 +1 mirror for this level'), GOLD); return true; }
+function useFinder() {
+  if (!solPath()) { showBanner(tr('Not available on this level'), MUTED); return false; }
+  jokerTake('finder'); finderOn = true; playStar(1); showBanner(tr('🎯 The first 3 notes are marked'), GOLD); return true;
+}
+function useSun() {
+  if (!LV.fog || !fogOn()) { showBanner(tr('Only on foggy levels'), MUTED); return false; }
+  jokerTake('sun'); fogCleared = true; playStar(2); showBanner(tr('☀️ The fog has lifted'), GOLD); return true;
+}
+// 🎯: çözümde beyaz topun çaldığı ilk 3 notanın karesi, sırayla numaralı altın halka
+function drawFinder(now) {
+  const rs = solPath(); if (!rs) return;
+  rs[0].hits.slice(0, 3).forEach((h, i) => {
+    const x = cx(h.c), y = cy(h.r), k = 0.5 + Math.sin(now / 250 + i) * 0.5;
+    circle(x, y, cs * 0.44); ctx.strokeStyle = `rgba(255,212,59,${0.55 + k * 0.45})`; ctx.lineWidth = 3; ctx.stroke();
+    circle(x - cs * 0.3, y - cs * 0.3, 9); ctx.fillStyle = GOLD; ctx.fill(); text(String(i + 1), x - cs * 0.3, y - cs * 0.3 + 4, 11, '#1b1530', 800);
+  });
+}
 function drawJokerPanel(now) {
-  const k = back((now - jokerPanel.at) / 350), w = 330, h = 380, x = (W - w) / 2, y = 190 + (1 - k) * 40;
+  const k = back((now - jokerPanel.at) / 350), w = 350, rowsH = 56, items = ['hint', 'solve', 'bomb', 'mirror', 'finder', 'sun'];
+  const h = 104 + items.length * rowsH + 128, x = (W - w) / 2, y = Math.max(40, (H - h) / 2) + (1 - k) * 40;
   ctx.fillStyle = 'rgba(8,6,20,0.75)'; ctx.fillRect(0, 0, W, H);
   rr(x, y + 6, w, h, 26); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
-  text('Jokers', W / 2, y + 44, 24, TEXT, 800);
-  text('Stars for this try turn grey', W / 2, y + 68, 12, MUTED, 600);
+  text(tr('Jokers & boosts'), W / 2, y + 42, 22, TEXT, 800);
+  text(tr('Stars for this try turn grey'), W / 2, y + 64, 12, MUTED, 600);
   modal(() => { jokerPanel = null; });
-  const row = (yy, icon, name, sub, key, fn) => {
-    const n = jokerCount(key), ok = n > 0;
-    rr(x + 18, yy, w - 36, 64, 18); ctx.fillStyle = ok ? '#3a3270' : '#2a2450'; ctx.fill();
-    text(icon, x + 50, yy + 42, 26, TEXT, 500);
-    text(name, x + 80, yy + 28, 16, ok ? TEXT : MUTED, 700, 'left');
-    text(sub, x + 80, yy + 48, 12, MUTED, 600, 'left');
-    rr(x + w - 70, yy + 18, 36, 28, 14); ctx.fillStyle = ok ? GOLD : '#4d4778'; ctx.fill();
-    text(n === Infinity ? '∞' : String(n), x + w - 52, yy + 38, 15, '#1b1530', 800);
-    region(x + 18, yy, w - 36, 64, () => { if (!ok) { playClick(); return; } if (fn()) jokerPanel = null; });
-  };
-  row(y + 88, '💡', 'Mirror hint', 'One mirror in the right spot', 'hint', useHint);
-  row(y + 162, '🔑', 'Full solution', 'Places every mirror', 'solve', useSolve);
-  // stok: ödüllü reklam ve paket (prototip)
-  rr(x + 18, y + 246, w - 36, 44, 22); ctx.fillStyle = '#ffffff12'; ctx.fill();
-  text('📺 Watch an ad: +1 💡', W / 2, y + 274, 15, '#cfc9f2', 700);
-  region(x + 18, y + 246, w - 36, 44, () => { jokers().hint++; persist(); playPop(); showBanner('+1 💡 (prototype: no real ad)', GOLD); });
-  bigButton(x + 18, y + 302, w - 36, 52, '5 💡 + 2 🔑 · $0.99', GOLD);
-  region(x + 18, y + 302, w - 36, 52, () => { jokers().hint += 5; jokers().solve += 2; persist(); playStar(2); showBanner('Joker pack added (prototype: no payment)', GOLD); });
+  const SUB = { hint: tr('One mirror in the right spot'), solve: tr('Places every mirror'), bomb: tr('Blows up half of the extra notes'),
+    mirror: tr('One more mirror for this level'), finder: tr('Marks the first 3 notes of the path'), sun: tr('Lifts the fog (foggy levels)') };
+  const FN = { hint: useHint, solve: useSolve, bomb: useBomb, mirror: useMirrorBoost, finder: useFinder, sun: useSun };
+  items.forEach((key, i) => {
+    const yy = y + 84 + i * rowsH, n = jokerCount(key), usable = key !== 'sun' || (LV.fog && fogOn()), ok = n > 0 && usable;
+    rr(x + 16, yy, w - 32, rowsH - 8, 16); ctx.fillStyle = ok ? '#3a3270' : '#2a2450'; ctx.fill();
+    text(BOOST_ICON[key], x + 44, yy + 32, 22, TEXT, 500);
+    text(boostName(key), x + 70, yy + 21, 15, ok ? TEXT : MUTED, 700, 'left');
+    text(SUB[key], x + 70, yy + 38, 11, MUTED, 600, 'left');
+    rr(x + w - 64, yy + 12, 34, 24, 12); ctx.fillStyle = ok ? GOLD : '#4d4778'; ctx.fill();
+    text(n === Infinity ? '∞' : String(n), x + w - 47, yy + 29, 13, '#1b1530', 800);
+    region(x + 16, yy, w - 32, rowsH - 8, () => { if (!ok) { playClick(); if (!usable) showBanner(tr('Only on foggy levels'), MUTED); return; } if (FN[key]()) jokerPanel = null; });
+  });
+  // stok: ödüllü reklam ve paket (prototip: reklam ve ödeme yok)
+  const fy = y + 84 + items.length * rowsH + 6;
+  rr(x + 16, fy, w - 32, 42, 21); ctx.fillStyle = '#ffffff12'; ctx.fill();
+  text(tr('📺 Watch an ad: +1 random boost'), W / 2, fy + 27, 14, '#cfc9f2', 700);
+  region(x + 16, fy, w - 32, 42, () => { const b = BOOSTS[Math.floor(Math.random() * BOOSTS.length)]; jokers()[b]++; persist(); playPop(); showBanner(tr('+1 {0} (prototype: no real ad)', BOOST_ICON[b] + ' ' + boostName(b)), GOLD); });
+  bigButton(x + 16, fy + 52, w - 32, 50, tr('Pack: 5 💡 + 2 🔑 + 2 of each boost · $1.99'), GOLD);
+  region(x + 16, fy + 52, w - 32, 50, () => { const j = jokers(); j.hint += 5; j.solve += 2; BOOSTS.forEach(b => j[b] += 2); persist(); playStar(2); showBanner(tr('Pack added (prototype: no payment)'), GOLD); });
 }
 let mode = 'edit', run = null, win = null, banner = null, intro = null, listen = null;
 let flashes = {}, shake = 0, cs = 60, ox = 0, oy = 0, enterAt = 0;
@@ -592,7 +674,7 @@ const earPlayable = i => { const l = LEVELS[i]; return l.earOnly ? ALL_OPEN || e
 const songEarDone = id => !!save.ear && songLevels(id).every(x => save.ear[x.l.id] && save.ear[x.l.id].stars === 3);   // altın kulak rozeti
 const levelNo = i => (LEVELS[i].earOnly ? LEVELS.slice(0, i + 1).filter(l => l.earOnly).length : i + 1);   // Kulak Ustası kendi içinde 1..6
 let hearsLeft = Infinity;                                       // Kulak Ustası: sınırlı dinleme
-const fogOn = () => !!LV && !!LV.fog && !save.assisted[akey()];
+const fogOn = () => !!LV && !!LV.fog && !save.assisted[akey()] && !fogCleared;
 function fogSteps(steps) {
   const out = [];
   for (const st of steps) { out.push(st); if (st.t > 0 && (st.turn || st.bounce)) break; }
@@ -604,22 +686,36 @@ persist();
 let VS = [], pvs = [];
 const GOLD2 = '#ffc94d';
 const duet = () => VS.length > 1;
-const ballName = b => (b ? 'Gold ball' : 'White ball');
-const refresh = () => { pvs = SN.simAll(VS, mirrors); pv = pvs[0]; };
+const ballName = b => (b ? tr('Gold ball') : tr('White ball'));
+// Düğme (düet): altın top kendi okunda bekler, beyaz top 🔘 düğmenin karesine ilk girdiğinde kalkar.
+// Düğmeyi oyuncu koyar (alt çubukta 🔘 → kareye dokun); senkronu yani altın topun girişini o ayarlar.
+// Altın topun yolu düğmeden bağımsız benzetilir; res.t0 = kalkış anı (beyazın saatinde), res.notrig = kalkmadı.
+const trigLv = () => VS.length > 1 && !!VS[1].trig;
+let btn = null, btnMode = false;
+const simNow = () => {
+  const rs = SN.simAll(VS, mirrors);
+  if (trigLv()) { const t0 = SN.firstEntry(rs[0], btn); rs[1].t0 = t0 === null ? 0 : t0; rs[1].notrig = t0 === null; }
+  return rs;
+};
+const refresh = () => { pvs = simNow(); pv = pvs[0]; };
 // Prizma: altın top beyazın prizmada ayrıldığı yerde doğar; giriş farkı adım olarak (0 = doğru vuruş)
 const prismLv = () => VS.length > 1 && !!VS[1].prism;
-const entryOf = rs => (prismLv() && rs[0].outcome === 'ok' && rs[1].outcome === 'ok' ? SN.entryOff(LV, rs[0], rs[1]) : 0);
-const entryTip = d => `Gold ball comes in ${Math.abs(d)} square${Math.abs(d) > 1 ? 's' : ''} too ${d > 0 ? 'late' : 'early'}`;
-// tüm toplar ritimde mi (prizmada giriş vuruşu dahil); tarayıcı testi de kullanır
-const rhythmAll = rs => rs.every((r, b) => !LV.rhythm || SN.rhythm(VS[b].lv, r, LV.tempo).ok) && entryOf(rs) === 0;
+const entryOf = rs => ((prismLv() || trigLv()) && rs[0].outcome === 'ok' && rs[1].outcome === 'ok' && !rs[1].notrig ? SN.entryOff(LV, rs[0], rs[1]) : 0);
+const entryTip = d => (d > 0 ? tr('Gold ball comes in {0} squares too late', Math.abs(d)) : tr('Gold ball comes in {0} squares too early', Math.abs(d))) + (trigLv() ? tr(' · move the 🔘') : '');
+// tüm toplar ritimde mi (prizmada ve düğmede giriş vuruşu dahil); tarayıcı testi de kullanır
+const rhythmAll = rs => rs.every((r, b) => !LV.rhythm || SN.rhythm(VS[b].lv, r, LV.tempo).ok) && !(trigLv() && rs[1].notrig) && entryOf(rs) === 0;
+const solMirrors = s => { const o = { ...s }; delete o.btn; return o; };   // cozumler.js: düğmeli düette çözümde btn de var
+function applySol(s) { mirrors = solMirrors(s || {}); btn = (s && s.btn) || null; refresh(); }   // testler için: çözümü yerleştir
 
 function startLevel(i) {
   scene = 'game'; li = i; LV = LEVELS[i]; G = SN.parse(LV); VS = SN.views(LV, G);
   mirrors = {}; placedAt = {}; tries = 0; hinted = {}; jokerUsed = false; jokerPanel = null;          // yalnızca sabit (gri) aynalar başta yerinde
+  btn = null; btnMode = false;
   mode = 'edit'; run = null; win = null; banner = null; listen = null; flashes = {}; parts = [];
   cs = Math.floor(Math.min(66, (W - 40) / G.cols, (H - 190 - 170) / G.rows));
   ox = Math.round((W - cs * G.cols) / 2); oy = 186 + Math.round(((H - 190 - 170) - cs * G.rows) / 2);
   if (LV.earOnly) earMode = true;
+  extraMirrors = 0; finderOn = false; fogCleared = false;
   refresh(); lastRun = null; hearOn = false; hearsLeft = LV.hears || Infinity;
   enterAt = performance.now();
   intro = save.best[LV.id] || earMode ? null : { at: performance.now() };   // ilk girişte tanıtım kartı
@@ -635,7 +731,7 @@ function playTarget() {
   const times = parts.map(() => []); let end = 0;
   parts.forEach((p, b) => {
     let t = 0.05 + p.delay * spb;
-    p.notes.forEach((n, i) => { times[b].push(t); playNote(FREQ[n], b ? 0.3 : 0.42, t, (p.beats[i] || 2) * spb); t += (p.beats[i] || 1) * spb; });
+    p.notes.forEach((n, i) => { times[b].push(t); playNote(FREQ[n], b ? 0.3 : 0.42, t, (p.beats[i] || p.lastBeat || 2) * spb); t += (p.beats[i] || 1) * spb; });
     end = Math.max(end, t);
   });
   listen = { start: performance.now(), times: times[0], times2: times[1] || [], end };
@@ -645,16 +741,23 @@ const SET = () => LV.mirrorSet || ['/', '\\'];
 function tapCell(r, c) {
   if (earOn() && hearOn) {                                   // kulak modu: kareyi yalnız dinle
     const n = G.cells[r][c].note;
-    if (n && hearsLeft <= 0) { showBanner('No listens left on this level', '#ffa94d'); return; }
+    if (n && hearsLeft <= 0) { showBanner(tr('No listens left on this level'), '#ffa94d'); return; }
     if (n) { hearsLeft--; silence(); ac(); playNote(FREQ[n], 0.42, 0, 0.5); flashes[r + ',' + c] = { at: performance.now(), ok: true }; }
     else playClick();
     return;
   }
-  if (hinted[r + ',' + c]) { showBanner('Hint mirrors are locked', GOLD); return; }
-  if (!SN.placeable(G, r, c)) { if (G.cells[r][c].fixed) showBanner('This mirror is fixed', MUTED); return; }
+  if (btnMode) {                                             // düğme aracı: kareye düğme koy / taşı / kaldır
+    const k = r + ',' + c;
+    if (G.cells[r][c].wall) { showBanner(tr('The button cannot go on a wall'), MUTED); return; }
+    btn = btn === k ? null : k; btnMode = false; playPop();
+    if (btn) { burst(cx(c), cy(r), '#ff8787', 10, 140); showBanner(tr('🔘 Gold starts when white rolls over it'), GOLD2); }
+    win = null; lastRun = null; refresh(); return;
+  }
+  if (hinted[r + ',' + c]) { showBanner(tr('Hint mirrors are locked'), GOLD); return; }
+  if (!SN.placeable(G, r, c)) { if (G.cells[r][c].fixed) showBanner(tr('This mirror is fixed'), MUTED); return; }
   const k = r + ',' + c, m = mirrors[k];
   if (!m) {
-    if (used() >= LV.mirrors) { showBanner('No mirrors left · tap one to remove it', '#ffa94d'); return; }
+    if (used() >= lim()) { showBanner(tr('No mirrors left · tap one to remove it'), '#ffa94d'); return; }
     mirrors[k] = SET()[0]; placedAt[k] = performance.now(); playPop();
   } else {
     const i = SET().indexOf(m);
@@ -671,9 +774,11 @@ function startRun() {
   if (mode === 'play') { silence(); mode = 'edit'; run = null; return; }
   silence(); ac(); win = null; banner = null; listen = null;
   if (LV.fog) tries++;
-  const resAll = SN.simAll(VS, mirrors), res = resAll[0], SPB = 60 / LV.tempo, lead = 0.35;
+  btnMode = false;
+  const resAll = simNow(), res = resAll[0], SPB = 60 / LV.tempo, lead = 0.35;
+  if (trigLv() && resAll[1].notrig) resAll[1] = { steps: [], hits: [], outcome: 'notrig', gaps: [], got: 0, t0: 0, notrig: true };
   let off = resAll.map(() => 0);                      // her topun kalkış gecikmesi (adım)
-  if (prismLv()) off = [0, resAll[1].t0];             // altın top ayrıldığı anda kalkar
+  if (prismLv() || trigLv()) off = [0, resAll[1].t0]; // altın top ayrıldığı / düğmeye basıldığı anda kalkar
   else if (resAll.length > 1) {
     const first = resAll.map(r => (r.hits.length ? r.hits[0].t : 0));
     const want = resAll.map((r, b) => first[0] + LV.parts[b].delay - first[b]);
@@ -681,7 +786,8 @@ function startRun() {
   }
   resAll.forEach((r, b) => r.steps.forEach(s => {
     const when = lead + (off[b] + s.t) * SPB;
-    if (s.hit !== undefined) { const h = r.hits[s.hit], nb = (VS[b] ? VS[b].lv : LV).beats[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when, (nb || 2) * SPB); if (!h.ok) playBuzz(when); }
+    if (s.hit !== undefined) { const h = r.hits[s.hit], L2 = VS[b] ? VS[b].lv : LV, nb = L2.beats[s.hit]; playNote(FREQ[h.note], b ? 0.3 : 0.42, when, (nb || L2.lastBeat || 2) * SPB); if (!h.ok) playBuzz(when); }
+    if (b === 0 && trigLv() && btn && s.t === off[1] && !resAll[1].notrig) playPress(when);
     if (s.broken) playShatter(when);
     if (s.split && !b) playSplit(when);
     if (s.bounce) playKnock(when - SPB / 2 + 0.02);
@@ -703,7 +809,7 @@ function finishRun() {
   const eo = q0 && q0.ok ? entryOf(resAll) : 0;
   if (eo) q0 = { ...q0, ok: false, entry: eo };          // prizma: altın top yanlış vuruşta girdi
   if (LV.fog && q0 && !q0.ok) {                     // sisli bölümde ritimsiz bitiş = başarısız deneme
-    showBanner(`Rhythm off: ${rhythmTip(q0, res)}`, '#ff8787', 3);
+    showBanner(tr('Rhythm off: {0}', rhythmTip(q0, res)), '#ff8787', 3);
     if (fogOn()) lastRun = res.steps;
     return;
   }
@@ -712,14 +818,26 @@ function finishRun() {
     // sisli bölüm: yıldızlar bu girişteki deneme sayısından; ilk çözümün deneme sayısı ayrıca saklanır (sıralama için)
     const assisted = !!save.assisted[akey()] || jokerUsed, book = earMode ? save.ear : save.best;
     const wasDone = songDone(LV.song), wasBadge = songEarDone(LV.song), old = book[LV.id], first = !old;
+    const stk = stickerKey(LV.song), hadStk = stickerDone(stk);
     const st = LV.fog ? [true, tries <= 3, tries === 1] : [true, !LV.rhythm || q.ok, u <= LV.par];
     if (LV.fog && first && !assisted && !earMode) { save.firstSolve = save.firstSolve || {}; save.firstSolve[LV.id] = tries; }
     const stars = st.filter(Boolean).length, wasOpen = INSTRUMENTS.filter(soundOpen);
     if (!old || (old.assisted && !assisted) || (stars > old.stars && (assisted === !!old.assisted))) { book[LV.id] = { stars, fog: !!LV.fog, assisted }; }
-    if (!wasDone && songDone(LV.song) && !ALL_OPEN) jokers().hint++;
+    // hediyeler: yeni bölüm sayacı (save.clears); her 50'de 💡, her 10'da rastgele bonus
+    let gift = null;
+    if (first && !earMode) {
+      save.clears = (save.clears || 0) + 1;
+      if (save.clears % 50 === 0) { jokers().hint++; gift = tr('🎁 Free 💡 hint · every 50 levels'); }
+      else if (save.clears % 10 === 0) { const b = BOOSTS[Math.floor(Math.random() * BOOSTS.length)]; jokers()[b]++; gift = tr('🎁 Gift: +1 {0}', boostName(b)); }
+    }
+    const sticker = !earMode && MUSIC.STICKERS[stk] && !hadStk && stickerDone(stk) ? stk : null;
+    // müzik bilgisi: ilk kez biten bölümde sıradaki bilgi, tekrar oynayınca açılmış bilgilerden biri
+    const nf = MUSIC.FACTS.length; let fact = null;
+    if (nf && first && !earMode) { fact = (save.facts || 0) % nf; save.facts = (save.facts || 0) + 1; }
+    else if (nf) fact = Math.floor(Math.random() * Math.min(nf, Math.max(1, save.facts || 0)));
     persist();
     const newSounds = INSTRUMENTS.filter(it => soundOpen(it) && !wasOpen.includes(it));   // yıldızla yeni açılan sesler
-    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), badge: earMode && !wasBadge && songEarDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0, newSounds };
+    win = { at: performance.now(), songJustDone: !wasDone && songDone(LV.song), badge: earMode && !wasBadge && songEarDone(LV.song), st, stars, first, record: old && stars > old.stars, q, res, lvv, u, tries, assisted, shown: 0, newSounds, sticker, fact, gift };
     // kazanma fanfarı
     const a = 0.0;
     ['Do', 'Mi', 'Sol'].forEach((n, i) => playNote(FREQ[n] * 2, 0.22, a + i * 0.08));
@@ -731,19 +849,20 @@ function finishRun() {
 function failText(res, L2 = LV) {
   if (res.outcome === 'wrong') {
     const n = res.hits.length, h = res.hits[n - 1];
-    return earMode ? `Note ${n} was the wrong note` : `Note ${n} should be ${NN(L2.notes[n - 1])}, it played ${NN(h.note)}`;
+    return earMode ? tr('Note {0} was the wrong note', n) : tr('Note {0} should be {1}, it played {2}', n, NN(L2.notes[n - 1]), NN(h.note));
   }
-  if (res.outcome === 'nosplit') return 'the white ball must pass through the prism first';
-  if (res.outcome === 'stuck') return 'The ball got stuck';
-  if (res.outcome === 'broken') return 'The ball hit a mirror edge and shattered';
-  return res.hits.length ? `Tune unfinished: ${res.got}/${L2.notes.length} notes` : 'The ball missed every note';
+  if (res.outcome === 'nosplit') return tr('the white ball must pass through the prism first');
+  if (res.outcome === 'notrig') return btn ? tr('never started: white did not roll over the 🔘') : tr('never started: place the 🔘 button on the white path');
+  if (res.outcome === 'stuck') return tr('The ball got stuck');
+  if (res.outcome === 'broken') return tr('The ball hit a mirror edge and shattered');
+  return res.hits.length ? tr('Tune unfinished: {0}/{1} notes', res.got, L2.notes.length) : tr('The ball missed every note');
 }
 function rhythmTip(q, res, L2 = LV) {
   if (q.entry) return entryTip(q.entry);
   const i = q.okEach.findIndex(x => !x);
   if (i < 0) return '';
   const need = L2.beats[i], got = res.gaps[i];
-  return `${L2 !== LV ? 'Gold ball: ' : ''}${earMode ? `Note ${i + 1} → ${i + 2}` : `${NN(L2.notes[i])} → ${NN(L2.notes[i + 1])}`} needs ${need} squares (you have ${got})`;
+  return (L2 !== LV ? tr('Gold ball') + ': ' : '') + tr('{0} needs {1} squares (you have {2})', earMode ? tr('Note {0} → {1}', i + 1, i + 2) : NN(L2.notes[i]) + ' → ' + NN(L2.notes[i + 1]), need, got);
 }
 
 // ---------- Bölüm çizimi ----------
@@ -781,6 +900,15 @@ function drawMirror(r, c, m, now, fixed) {
   ctx.restore();
 }
 
+// 🔘 düğme: karenin sol üst köşesinde, karenin çevresinde ince halka; basılınca söner
+function drawButton(now, pressed) {
+  const [r, c] = btn.split(',').map(Number), x0 = ox + c * cs, y0 = oy + r * cs;
+  rr(x0 + 3, y0 + 3, cs - 6, cs - 6, 10); ctx.strokeStyle = pressed ? '#ff878744' : '#ff8787aa'; ctx.lineWidth = 2; ctx.stroke();
+  const bx = x0 + 13, by = y0 + 13, R = Math.max(7, cs * 0.15);
+  circle(bx, by + 2, R); ctx.fillStyle = '#5c1a1a'; ctx.fill();
+  circle(bx, by + (pressed ? 2 : 0), R); ctx.fillStyle = pressed ? '#c92a2a' : '#ff6b6b'; ctx.fill();
+  if (!pressed) { circle(bx - R * 0.3, by - R * 0.3, R * 0.3); ctx.fillStyle = '#ffffffaa'; ctx.fill(); }
+}
 function drawGame(now, dt) {
   drawSky(now, 0.4);
   const res = mode === 'play' ? run.res : pv;
@@ -826,10 +954,10 @@ function drawGame(now, dt) {
     const jn = jokerCount('hint') + jokerCount('solve');
     circle(92, 24, 8); ctx.fillStyle = jn ? GOLD : '#4d4778'; ctx.fill(); text(jn === Infinity ? '∞' : String(Math.min(99, jn)), 92, 28, 10, '#1b1530', 800);
   }
-  text(LV.title, W / 2, 36, 20, TEXT, 800);
-  text(`${earMode ? '👂 ' : ''}${SONG[LV.song].title} · Level ${levelNo(li)}${LV.k >= 4 ? ' · ⚡⚡ very fast ball' : LV.fast ? ' · ⚡ fast ball' : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
+  text(lvText(LV).title, W / 2, 36, 20, TEXT, 800, 'center', W - 200);
+  text(`${earMode ? '👂 ' : ''}${SONG[LV.song].title} · ${tr('Level {0}', levelNo(li))}${LV.k >= 4 ? ' · ⚡⚡ ' + tr('very fast ball') : LV.fast ? ' · ⚡ ' + tr('fast ball') : ''}`, W / 2, 56, 12, LV.fast ? '#ffd8a8' : MUTED, 600);
   // ayna sayacı
-  const left = LV.mirrors - used();
+  const left = lim() - used();
   rr(W - 70, 22, 54, 34, 17); ctx.fillStyle = '#ffffff14'; ctx.fill();
   ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = left ? '#d0ebff' : '#4d4778';
   ctx.beginPath(); ctx.moveTo(W - 59, 47); ctx.lineTo(W - 47, 31); ctx.stroke(); ctx.restore();
@@ -861,10 +989,12 @@ function drawGame(now, dt) {
     }
     ctx.restore();
   }
+  if (trigLv() && btn) drawButton(now, mode === 'play' && !run.resAll[1].notrig && t >= run.off[1] * run.spb);
   for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) {
     const k = G.cells[r][c], m = k.fixed || mirrors[r + ',' + c];
     if (m) drawMirror(r, c, m, now, !!k.fixed);
   }
+  if (finderOn && mode === 'edit') drawFinder(now);
   if (duet()) drawBall2(now, t2);
   // önizlemede nota sırası rozetleri
   if (mode === 'edit' && !fog && !ear) {
@@ -908,24 +1038,25 @@ function drawGame(now, dt) {
     if (k > 1) banner = null;
     else { ctx.globalAlpha = Math.min(1, (1 - k) * 4, k * 12); rr(24, sy - 22, W - 48, 34, 17); ctx.fillStyle = '#00000088'; ctx.fill(); text(banner.msg, W / 2, sy + 1, 15, banner.col, 700); ctx.globalAlpha = 1; }
   } else if (fog) {
-    text(`🌫 Fog · path hidden after the first mirror · try ${tries + 1}`, W / 2, sy, 13, MUTED, 600);
+    text(tr('🌫 Fog · path hidden after the first mirror · try {0}', tries + 1), W / 2, sy, 13, MUTED, 600);
     rr(W / 2 - 104, sy + 14, 208, 30, 15); ctx.fillStyle = '#ffffff12'; ctx.fill();
-    text('👁 Full preview (ad)', W / 2, sy + 34, 13, '#cfc9f2', 700);
-    region(W / 2 - 104, sy + 14, 208, 30, () => { save.assisted[akey()] = true; persist(); playPop(); showBanner('Preview on · stars for this level are grey', '#cfc9f2'); });
+    text(tr('☀️ Clear the fog ({0})', jokerCount('sun') === Infinity ? '∞' : jokerCount('sun')), W / 2, sy + 34, 13, '#cfc9f2', 700, 'center', 200);
+    region(W / 2 - 104, sy + 14, 208, 30, () => { if (jokerCount('sun') > 0) useSun(); else { playPop(); jokerPanel = { at: performance.now() }; } });
   } else if (mode === 'edit' && ear) {
-    text(hearOn ? '👂 Tap a square to hear it · tap 👂 again for mirrors' : '👂 Ear mode · no colours · tap 👂 Hear to listen', W / 2, sy, 13, hearOn ? '#8ce99a' : MUTED, 600);
+    text(hearOn ? tr('👂 Tap a square to hear it · tap 👂 again for mirrors') : tr('👂 Ear mode · no colours · tap 👂 Hear to listen'), W / 2, sy, 13, hearOn ? '#8ce99a' : MUTED, 600);
   } else if (mode === 'edit' && duet()) {
     const bad = pvs.findIndex(r => r.outcome !== 'ok');
     let msg, col;
     if (bad < 0) {
       const ok = rhythmAll(pvs), eo = entryOf(pvs);
-      msg = ok ? 'Both balls ready · rhythm perfect' : eo && pvs.every((r, b) => SN.rhythm(VS[b].lv, r, LV.tempo).ok) ? entryTip(eo) : 'Both tunes complete · rhythm off';
+      msg = ok ? tr('Both balls ready · rhythm perfect') : eo && pvs.every((r, b) => SN.rhythm(VS[b].lv, r, LV.tempo).ok) ? entryTip(eo) : tr('Both tunes complete · rhythm off');
       col = ok ? '#8ce99a' : '#ffd43b';
+      if (trigLv() && pvs[1].notrig) { msg = btn ? tr('White never rolls over the 🔘 · move it') : tr('Paths ready · now place the 🔘 button'); col = '#ffd43b'; }
       if (ok && used() <= LV.par) msg += ' · ★★★';
     } else {
       const r = pvs[bad], L2 = VS[bad].lv;
-      msg = ballName(bad) + ': ' + (r.outcome === 'nosplit' ? 'white must pass through the prism' : r.outcome === 'wrong' ? `note ${r.hits.length} will play ${NN(r.hits[r.hits.length - 1].note)}, needs ${NN(L2.notes[r.hits.length - 1])}`
-        : r.outcome === 'broken' ? 'will hit a mirror edge and shatter' : `${r.got}/${L2.notes.length} notes on the path`);
+      msg = ballName(bad) + ': ' + (r.outcome === 'nosplit' ? tr('white must pass through the prism') : r.outcome === 'wrong' ? tr('note {0} will play {1}, needs {2}', r.hits.length, NN(r.hits[r.hits.length - 1].note), NN(L2.notes[r.hits.length - 1]))
+        : r.outcome === 'broken' ? tr('will hit a mirror edge and shatter') : tr('{0}/{1} notes on the path', r.got, L2.notes.length));
       col = r.outcome === 'wrong' || r.outcome === 'broken' ? '#ffa8a8' : MUTED;
     }
     text(msg, W / 2, sy, 14, col, 600);
@@ -933,11 +1064,11 @@ function drawGame(now, dt) {
     let msg, col;
     if (res.outcome === 'ok') {
       const st = 1 + (q.ok ? 1 : 0) + (used() <= LV.par ? 1 : 0);
-      msg = q.ok ? 'Path ready · rhythm perfect' : 'Tune complete · rhythm off'; col = q.ok ? '#8ce99a' : '#ffd43b';
+      msg = q.ok ? tr('Path ready · rhythm perfect') : tr('Tune complete · rhythm off'); col = q.ok ? '#8ce99a' : '#ffd43b';
       if (st === 3) msg += ' · ★★★';
-    } else if (res.outcome === 'wrong') { const n = res.hits.length; msg = `Note ${n} will play ${NN(res.hits[n - 1].note)}, needs ${NN(LV.notes[n - 1])}`; col = '#ffa8a8'; }
-    else if (res.outcome === 'broken') { msg = 'The ball will hit a mirror edge and shatter'; col = '#ffa8a8'; }
-    else { msg = `${res.got}/${LV.notes.length} notes on the path`; col = MUTED; }
+    } else if (res.outcome === 'wrong') { const n = res.hits.length; msg = tr('Note {0} will play {1}, needs {2}', n, NN(res.hits[n - 1].note), NN(LV.notes[n - 1])); col = '#ffa8a8'; }
+    else if (res.outcome === 'broken') { msg = tr('The ball will hit a mirror edge and shatter'); col = '#ffa8a8'; }
+    else { msg = tr('{0}/{1} notes on the path', res.got, LV.notes.length); col = MUTED; }
     text(msg, W / 2, sy, 14, col, 600);
   }
 
@@ -945,11 +1076,18 @@ function drawGame(now, dt) {
   const byy = H - 70;
   const playing = mode === 'play';
   if (ear) {
-    smallButton(48, byy, 28, '🎧', 'Listen', () => playTarget(), playing);
-    smallButton(124, byy, 28, '👂', (hearOn ? 'Hear: on' : 'Hear') + (hearsLeft < Infinity ? ` · ${hearsLeft}` : ''), () => { hearOn = !hearOn; playClick(); }, playing);
+    smallButton(48, byy, 28, '🎧', tr('Listen'), () => playTarget(), playing);
+    smallButton(124, byy, 28, '👂', (hearOn ? tr('Hear: on') : tr('Hear')) + (hearsLeft < Infinity ? ` · ${hearsLeft}` : ''), () => { hearOn = !hearOn; playClick(); }, playing);
     if (hearOn && !playing) { circle(124, byy, 32); ctx.strokeStyle = '#8ce99a'; ctx.lineWidth = 3; ctx.stroke(); }
-  } else smallButton(80, byy, 30, '🎧', 'Listen', () => playTarget(), playing);
-  smallButton(W - 80, byy, 30, '↺', 'Clear', () => { if (used() <= Object.keys(hinted).length) return; const keep = {}; Object.keys(hinted).forEach(k => keep[k] = mirrors[k]); mirrors = keep; placedAt = {}; refresh(); playClick(); }, playing);
+  } else if (trigLv()) {                                   // düğmeli düet: 🎧 ve 🔘 yan yana
+    smallButton(48, byy, 26, '🎧', tr('Listen'), () => playTarget(), playing);
+    smallButton(126, byy, 26, '', btnMode ? tr('Tap a square') : btn ? tr('Move') : tr('Button'), () => { btnMode = !btnMode; playClick(); if (btnMode) showBanner(btn ? tr('Tap a square to move it · tap it to remove') : tr('Tap a square on the white path'), GOLD2, 2.4); }, playing);
+    ctx.globalAlpha = playing ? 0.35 : 1;                    // simge: ızgaradaki kırmızı düğmenin aynısı
+    circle(126, byy + 2, 11); ctx.fillStyle = '#5c1a1a'; ctx.fill(); circle(126, byy, 11); ctx.fillStyle = '#ff6b6b'; ctx.fill();
+    circle(122.5, byy - 3.5, 3.3); ctx.fillStyle = '#ffffffaa'; ctx.fill(); ctx.globalAlpha = 1;
+    if (btnMode && !playing) { circle(126, byy, 30); ctx.strokeStyle = '#ff8787'; ctx.lineWidth = 3; ctx.stroke(); }
+  } else smallButton(80, byy, 30, '🎧', tr('Listen'), () => playTarget(), playing);
+  smallButton(W - 80, byy, 30, '↺', tr('Clear'), () => { if (used() <= Object.keys(hinted).length) return; const keep = {}; Object.keys(hinted).forEach(k => keep[k] = mirrors[k]); mirrors = keep; placedAt = {}; btn = null; btnMode = false; refresh(); playClick(); }, playing);
   // oynat
   const ready = !playing && !fog && !ear && pvs.every(r => r.outcome === 'ok'), pul = ready ? 1 + Math.sin(now / 160) * 0.04 : 1;
   ctx.save(); ctx.translate(W / 2, byy); ctx.scale(pul, pul);
@@ -1024,7 +1162,7 @@ function drawMelody(now, res) {
     circle(xs[i], y, R * pop); ctx.fillStyle = lit ? shade(c, 0.25) : shade(c, -0.15); ctx.fill();
     if (!lit) { circle(xs[i], y, R * pop - 3); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
     if (bad) { circle(xs[i], y, R + 3); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 3; ctx.stroke(); }
-    if (!ear) text(NN(note), xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? INK(note) : c, 800);
+    if (!ear) ntext(note, xs[i], y + 4, R < 13 ? 9 : R < 16 ? 11 : 13, lit ? INK(note) : c, 800);
     if (!two && LV.durs && LV.durs[i]) noteGlyph(xs[i], y - R - 7, LV.durs[i], 0.8, lit ? '#fff' : '#8d88ad');
   }
 }
@@ -1056,8 +1194,8 @@ function drawCell(r, c, now) {
     rr(x + p + 6, y + p + 4 - lift, cs - p * 2 - 12, (cs - p * 2) * 0.3, 8); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
     const m = k.fixed || mirrors[r + ',' + c];
     if (ear) { if (!m) text('♪', x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.26), '#ffffff40', 700); }
-    else if (m) text(NN(k.note), x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), INK(k.note), 800, 'left');
-    else text(NN(k.note), x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.27), INK(k.note), 800);
+    else if (m) ntext(k.note, x + 9, (m === '\\' ? y + cs - 11 : y + 22) - lift, Math.round(cs * 0.2), INK(k.note), 800, 'left');
+    else ntext(k.note, x + cs / 2, y + cs / 2 + cs * 0.1 - lift, Math.round(cs * 0.27), INK(k.note), 800);
   } else {
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.fillStyle = fk ? '#ffffff30' : '#1e1940'; ctx.fill();
     rr(x + p, y + p, cs - p * 2, cs - p * 2, 12); ctx.strokeStyle = '#2d2760'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -1093,7 +1231,7 @@ function drawPrism(x, y, m, now) {
 // ---------- İki Ses: 2. top, iki satırlı melodi şeridi, tanıtım ----------
 function drawBall2(now, t2) {
   const r2 = mode === 'play' ? run.resAll[1] : pvs[1];
-  if (!r2.steps.length) return;                          // prizmaya varılmadı: altın top yok
+  if (!r2.steps.length && !(trigLv() && r2.notrig)) return;   // prizmaya varılmadı: altın top yok (düğmede okunda bekler)
   const cur = mode === 'play' ? Math.floor(t2 / run.spb) : -1;
   const pts = mode === 'play' ? pathPoints(r2.steps, cur) : pathPoints(r2.steps);
   if (pts.length > 1) {
@@ -1116,11 +1254,13 @@ function drawBall2(now, t2) {
     if (ls && ls.broken) { const x = cx(ls.c), y = cy(ls.r); circle(x, y, 12); ctx.fillStyle = '#e03131'; ctx.fill(); text('✕', x, y + 5, 15, '#fff', 800); }
   }
   let bp;
-  if (mode === 'play') bp = ballPos(r2.steps, Math.max(0, t2), run.spb);
+  if (mode === 'play' && r2.steps.length) bp = ballPos(r2.steps, Math.max(0, t2), run.spb);
   else if (prismLv()) return;                            // prizma: altın top ayrılana dek beyazın içinde
   else { const st = G.starts[1], bob = Math.sin(now / 300 + 1.5) * 2; bp = { x: cx(st.c), y: cy(st.r) + bob }; }
   if (mode === 'play' && prismLv() && t2 < 0) return;
-  if (mode === 'play') for (let k = 1; k <= 6; k++) {
+  const waiting = mode === 'play' && trigLv() && (r2.notrig || t2 < 0);   // düğme: altın top okunda bekler
+  if (waiting) { const st = G.starts[1], bob = Math.sin(now / 300 + 1.5) * 2; bp = { x: cx(st.c), y: cy(st.r) + bob }; }
+  if (mode === 'play' && !waiting) for (let k = 1; k <= 6; k++) {
     const p = ballPos(r2.steps, Math.max(0, t2 - k * 0.03), run.spb);
     ctx.globalAlpha = 0.25 * (1 - k / 7); circle(p.x, p.y, cs * 0.15 * (1 - k / 9)); ctx.fillStyle = GOLD2; ctx.fill();
   }
@@ -1162,7 +1302,7 @@ function drawDuet(now, resAll, t, t2) {
       if (!lit) { circle(xs[i], y, R - 2.5); ctx.fillStyle = shade(c, -0.62); ctx.fill(); }
       if (bad) { circle(xs[i], y, R + 2.5); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.stroke(); }
       else if (b) { circle(xs[i], y, R + 1.5); ctx.strokeStyle = GOLD2 + '88'; ctx.lineWidth = 1.5; ctx.stroke(); }
-      if (R >= 7 && !ear) text(NN(note), xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
+      if (R >= 7 && !ear) ntext(note, xs[i], y + 4, R < 12 ? 8 : R < 14 ? 10 : 11, lit ? INK(note) : c, 800);   // çok küçükse yalnız renk
     });
   });
 }
@@ -1177,7 +1317,7 @@ function drawIntroDuet(y) {
       const px = x0 + acc * unit; acc += p.beats[i] || 0;
       circle(px, py, R); ctx.fillStyle = COL[no]; ctx.fill();
       if (b) { circle(px, py, R + 1.5); ctx.strokeStyle = GOLD2; ctx.lineWidth = 1.5; ctx.stroke(); }
-      text(NN(no), px, py + 4, R < 12 ? 8 : 10, INK(no), 800);
+      ntext(no, px, py + 4, R < 12 ? 8 : 10, INK(no), 800);
     });
   });
 }
@@ -1208,10 +1348,10 @@ function noteGlyph(x, y, q, k, col) {
 function drawTutorial(now) {
   const target = { r: 1, c: 2 }, m = mirrors['1,2'];
   let hx, hy, msg;
-  if (pv.outcome === 'ok') { hx = W / 2 + 18; hy = H - 60; msg = 'Great! Now press play'; }
-  else if (m && m !== '\\') { hx = cx(target.c) + 8; hy = cy(target.r) + 8; msg = m === '/' ? 'The path goes up · tap again to turn the mirror' : m === '-' ? 'The ball hits the mirror edge · tap again' : 'The ball bounces back · tap again to turn it'; }
-  else if (used() && !m) { hx = W - 80; hy = H - 70; msg = 'Mirror is in the wrong spot · clear or remove it'; }
-  else { hx = cx(target.c) + 8; hy = cy(target.r) + 8; msg = 'The dashed line is the ball\'s path · tap here: mirror'; }
+  if (pv.outcome === 'ok') { hx = W / 2 + 18; hy = H - 60; msg = tr('Great! Now press play'); }
+  else if (m && m !== '\\') { hx = cx(target.c) + 8; hy = cy(target.r) + 8; msg = m === '/' ? tr('The path goes up · tap again to turn the mirror') : m === '-' ? tr('The ball hits the mirror edge · tap again') : tr('The ball bounces back · tap again to turn it'); }
+  else if (used() && !m) { hx = W - 80; hy = H - 70; msg = tr('Mirror is in the wrong spot · clear or remove it'); }
+  else { hx = cx(target.c) + 8; hy = cy(target.r) + 8; msg = tr('The dashed line is the ball path · tap here: mirror'); }
   // balon
   const by = oy + cs * G.rows + 34;
   ctx.font = '600 14px "Segoe UI", system-ui'; const tw = ctx.measureText(msg).width + 32;
@@ -1231,12 +1371,13 @@ function drawTutorial(now) {
 function drawIntro(now) {
   const k = back((now - intro.at) / 450);
   ctx.fillStyle = `rgba(8,6,20,${0.75 * Math.min(1, (now - intro.at) / 300)})`; ctx.fillRect(0, 0, W, H);
-  const w = 340, h = 360, x = (W - w) / 2, y = 200 + (1 - k) * 60;
+  const w = 340, h = 384, x = (W - w) / 2, y = 190 + (1 - k) * 60;
   ctx.save(); ctx.globalAlpha = Math.min(1, (now - intro.at) / 250);
   rr(x, y + 6, w, h, 26); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x, y, w, h, 26); ctx.fillStyle = '#251f4d'; ctx.fill();
-  text(`${SONG[LV.song].title} · Level ${levelNo(li)}`, W / 2, y + 44, 15, MUTED, 600);
-  text(LV.title, W / 2, y + 80, 30, TEXT, 800);
+  text(`${SONG[LV.song].title} · ${tr('Level {0}', levelNo(li))}`, W / 2, y + 44, 15, MUTED, 600, 'center', w - 24);
+  const LT = lvText(LV);
+  text(LT.title, W / 2, y + 80, 30, TEXT, 800, 'center', w - 30);
   // notalar
   if (duet()) drawIntroDuet(y); else {
   const n = LV.notes.length, split = n > 11 ? Math.ceil(n / 2) : n, per = Math.max(split, n - split);
@@ -1245,13 +1386,16 @@ function drawIntro(now) {
     const row = i < split ? 0 : 1, m = row ? n - split : split, j = row ? i - split : i;
     const px = W / 2 - (m * s) / 2 + j * s + s / 2, py = split < n ? y + 100 + row * 40 : y + 116;
     circle(px, py, s * 0.4); ctx.fillStyle = COL[no]; ctx.fill();
-    text(NN(no), px, py + 4, s < 30 ? 9 : s < 34 ? 10 : 12, INK(no), 800);
+    ntext(no, px, py + 4, s < 30 ? 9 : s < 34 ? 10 : 12, INK(no), 800);
     if (LV.durs && LV.durs[i]) noteGlyph(px, py + s * 0.4 + 15, LV.durs[i], s < 30 ? 0.8 : 1, '#cfc9f2');
   });
   }
-  (LV.intro || []).forEach((l, i) => text(l, W / 2, y + 180 + i * 24, 15, i === 0 && LV.isNew ? GOLD : '#d6d2f5', 600));
+  LT.intro.forEach((l, i) => text(l, W / 2, y + 180 + i * 24, 15, i === 0 && LV.isNew ? GOLD : '#d6d2f5', 600, 'center', w - 24));
+  // nota adındaki işaretlerin anlamı: ' bir oktav ince, , bir oktav kalın
+  const allN = (LV.parts || [LV]).flatMap(p => p.notes), hi = allN.some(n => n.endsWith("'")), lo = allN.some(n => n.endsWith(','));
+  if (hi || lo) text([hi ? tr('{0} = one octave higher', NN("Do'")) : '', lo ? tr('{0} = one octave lower', NN('Sol,')) : ''].filter(Boolean).join(' · '), W / 2, y + h - 100, 12, MUTED, 600);
   ctx.restore();
-  bigButton(x + 60, y + h - 86, w - 120, 58, 'Start', GOLD);
+  bigButton(x + 60, y + h - 86, w - 120, 58, tr('Start'), GOLD);
   modal();
   region(x + 60, y + h - 86, w - 120, 58, () => { playPop(); intro = null; setTimeout(playTarget, 250); });
 }
@@ -1260,13 +1404,13 @@ function drawIntro(now) {
 function drawWin(now) {
   const t = (now - win.at) / 1000, k = back(t / 0.5);
   ctx.fillStyle = `rgba(8,6,20,${0.7 * Math.min(1, t / 0.3)})`; ctx.fillRect(0, 0, W, H);
-  const w = 350, h = 430, x = (W - w) / 2, y = 150 + (1 - k) * 80;
+  const w = 350, h = 530, x = (W - w) / 2, y = 112 + (1 - k) * 80;
   rr(x, y + 6, w, h, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x, y, w, h, 28); ctx.fillStyle = '#251f4d'; ctx.fill();
-  text(win.assisted && jokerUsed ? 'Solved!' : win.stars === 3 ? (earMode ? 'Golden ear!' : 'Flawless!') : win.record ? 'New record!' : 'Well done!', W / 2, y + 52, 32, TEXT, 800);
-  if (earMode) text('👂 Ear mode', W / 2, y + 174, 13, '#8ce99a', 700);
+  text(win.assisted && jokerUsed ? tr('Solved!') : win.stars === 3 ? (earMode ? tr('Golden ear!') : tr('Flawless!')) : win.record ? tr('New record!') : tr('Well done!'), W / 2, y + 52, 32, TEXT, 800);
+  if (earMode) text(tr('👂 Ear mode'), W / 2, y + 174, 13, '#8ce99a', 700);
   // yıldızlar sırayla
-  const labels = LV.fog ? ['Tune complete', 'Within 3 tries', 'First try'] : ['Tune complete', 'Perfect rhythm', `At most ${LV.par} mirrors`];
+  const labels = LV.fog ? [tr('Tune complete'), tr('Within 3 tries'), tr('First try')] : [tr('Tune complete'), tr('Perfect rhythm'), tr('At most {0} mirrors', LV.par)];
   for (let i = 0; i < 3; i++) {
     const at = 0.45 + i * 0.35, kk = t - at, sx = W / 2 + (i - 1) * 84, sy = y + 120 - (i === 1 ? 14 : 0);
     star(sx, sy, 34, '#1a1538');
@@ -1284,27 +1428,40 @@ function drawWin(now) {
     ctx.globalAlpha = 1;
   });
   let tip = '';
-  if (jokerUsed) tip = '💡 Joker used · grey stars, not ranked';
-  else if (LV.fog) tip = win.assisted ? '👁 Solved with preview · not ranked' : win.stars === 3 ? `Solved on try ${win.tries}!` : `Try ${win.tries} · re-enter the level to reset the count`;
+  if (jokerUsed) tip = tr('💡 Joker used · grey stars, not ranked');
+  else if (LV.fog) tip = win.assisted ? tr('👁 Solved with preview · not ranked') : win.stars === 3 ? tr('Solved on try {0}!', win.tries) : tr('Try {0} · re-enter the level to reset the count', win.tries);
   else if (!win.st[1]) tip = rhythmTip(win.q, win.res, win.lvv);
-  else if (!win.st[2]) tip = `You used ${win.u} mirrors · ${LV.par} is enough`;
-  if (tip) text(tip, W / 2, y + 312, 13, '#ffd8a8', 600);
-  if (win.songJustDone && !earMode && t > 1.2) text('🎁 +1 💡 hint joker', W / 2, y + 268, 14, '#8ce99a', 800);
-  if (win.badge && t > 1.2) text(`🏅 Golden Ear badge: ${SONG[LV.song].title}`, W / 2, y + 268, 14, GOLD, 800);
-  if (win.newSounds.length && t > 1.5) text(`🔓 New sound: ${win.newSounds.map(it => it.icon + ' ' + it.name).join(', ')}`, W / 2, y + (tip ? 290 : 312), 14, '#8ce99a', 700);
+  else if (!win.st[2]) tip = tr('You used {0} mirrors · {1} is enough', win.u, LV.par);
+  // mesajlar yıldız kurallarının altında, alt alta (üst üste binmesin)
+  const msgs = [];
+  if (tip) msgs.push([tip, 13, '#ffd8a8', 600, 0]);
+  if (win.gift) msgs.push([win.gift, 14, '#8ce99a', 800, 1.2]);
+  if (win.badge) msgs.push([tr('🏅 Golden Ear badge: {0}', SONG[LV.song].title), 14, GOLD, 800, 1.2]);
+  if (win.sticker) msgs.push([MUSIC.STICKERS[win.sticker][0] + ' ' + tr('New sticker: {0}!', stickerTitle(win.sticker)), 14, GOLD, 800, 1.3]);
+  if (win.newSounds.length) msgs.push([tr('🔓 New sound: {0}', win.newSounds.map(it => it.icon + ' ' + tr(it.name)).join(', ')), 14, '#8ce99a', 700, 1.5]);
+  msgs.slice(0, 3).forEach(([m, sz, col, wt, at], i) => { if (t > at) text(m, W / 2, y + 304 + i * 22, sz, col, wt); });
+  // müzik bilgisi
+  if (win.fact !== null && win.fact !== undefined && t > 0.9) {
+    ctx.globalAlpha = Math.min(1, (t - 0.9) * 3);
+    rr(x + 18, y + 362, w - 36, 82, 14); ctx.fillStyle = '#ffffff0d'; ctx.fill();
+    text(tr('💡 Did you know?'), x + 32, y + 384, 13, GOLD, 800, 'left');
+    wrapText(factText(win.fact), w - 64, 12.5).slice(0, 3).forEach((ln, i) => text(ln, x + 32, y + 404 + i * 17, 12.5, '#d6d2f5', 500, 'left'));
+    ctx.globalAlpha = 1;
+  }
   drawParts(DT);
   // düğmeler
-  const songEnd = (win.songJustDone && !earMode) || win.badge, last = li === LEVELS.length - 1;
+  const songEnd = (win.songJustDone && !earMode) || win.badge, last = !LEVELS.slice(li + 1).some(l => !l.earOnly);
+  const whole = win.sticker && SERIES[win.sticker];       // çok parçalı eserin son parçası: eserin tamamı çalar
   const by = y + h - 84;
   rr(x + 24, by + 4, 120, 56, 28); ctx.fillStyle = '#0c0a1e'; ctx.fill();
   rr(x + 24, by, 120, 56, 28); ctx.fillStyle = '#3a3270'; ctx.fill();
-  text('↻ Retry', x + 84, by + 35, 18, TEXT, 700);
-  bigButton(x + 156, by, w - 180, 56, songEnd ? 'Song 🎵' : last ? 'Map' : 'Next ▶', GOLD);
+  text(tr('↻ Retry'), x + 84, by + 35, 18, TEXT, 700);
+  bigButton(x + 156, by, w - 180, 56, songEnd ? (whole ? tr('Song') + ' 🎼' : tr('Song') + ' 🎵') : last ? tr('Map') : tr('Next ▶'), GOLD);
   modal();
   region(x + 24, by, 120, 56, () => { playClick(); win = null; });
   region(x + 156, by, w - 180, 56, () => {
     playPop(); silence();
-    if (songEnd) go(() => win.badge ? startReward(LV.song, false, true) : startReward(LV.song, true));
+    if (songEnd) go(() => win.badge ? startReward(LV.song, false, true) : startReward(whole ? 'full:' + win.sticker : LV.song, true));
     else if (earMode) { const nx = LEVELS.findIndex((l, j) => j > li && earPlayable(j)); go(nx < 0 ? toMap : () => startLevel(nx)); }
     else if (last) go(toMap);
     else go(() => startLevel(li + 1));
@@ -1402,17 +1559,18 @@ function startReward(songId, fresh, gold) {
 function drawReward(now) {
   drawSky(now);
   const t = (now - reward.start) / 1000, s = reward.song, hue = SONG_HUE[s.id] || GOLD;
-  text(reward.gold ? '🏅 Golden Ear' : reward.fresh ? 'Song complete!' : '🎵', W / 2, 110, 30, reward.gold ? GOLD : TEXT, 800);
+  text(reward.gold ? tr('🏅 Golden Ear') : reward.fresh ? tr('Song complete!') : '🎵', W / 2, 110, 30, reward.gold ? GOLD : TEXT, 800);
   text(s.title, W / 2, 146, 20, hue, 800);
   const at = list => { let c = -1; list.forEach((e, i) => { if (t >= e.t) c = i; }); return c; };
   const cur = at(reward.ev), curH = at(reward.hev), duo = reward.hev.length > 0;
   // cümle harfleri: en son başlayan sesin (beyaz ya da altın top) cümlesi
-  const ord = s.order, bw = 46, gx = (W - ord.length * bw) / 2;
+  const ord = s.order, bw = Math.min(46, (W - 24) / ord.length), gx = (W - ord.length * bw) / 2;
   const e0 = curH >= 0 && (cur < 0 || reward.hev[curH].t > reward.ev[cur].t) ? reward.hev[curH] : reward.ev[Math.max(0, cur)];
   ord.forEach((p, i) => {
     const on = cur >= 0 && e0.pi === i, past = cur >= 0 && i < e0.pi;
-    rr(gx + i * bw + 5, 176, bw - 10, 32, 8); ctx.fillStyle = on ? hue : past ? '#3a3360' : '#1d1838'; ctx.fill();
-    text(p, gx + i * bw + bw / 2, 198, 15, on ? '#1b1530' : '#a39dcf', 700);
+    const pad = bw > 30 ? 5 : 2, lab = partLabel(s, p, i);
+    rr(gx + i * bw + pad, 176, bw - pad * 2, 32, 8); ctx.fillStyle = on ? hue : past ? '#3a3360' : '#1d1838'; ctx.fill();
+    text(lab, gx + i * bw + bw / 2, 198, lab.length > 2 || bw < 36 ? 12 : 15, on ? '#1b1530' : '#a39dcf', 700);
   });
   if (cur >= 0 && reward.lastBurst !== cur) {
     reward.lastBurst = cur;
@@ -1427,7 +1585,7 @@ function drawReward(now) {
     ctx.save(); ctx.shadowColor = COL[e.n]; ctx.shadowBlur = 40;
     circle(x, y, r * k); ctx.fillStyle = COL[e.n]; ctx.fill(); ctx.restore();
     if (gold) { circle(x, y, r * k + 5); ctx.strokeStyle = GOLD; ctx.lineWidth = 4; ctx.stroke(); }
-    text(NN(e.n), x, y + r * 0.2, r * 0.49, INK(e.n), 800);
+    ntext(e.n, x, y + r * 0.2, r * 0.49, INK(e.n), 800);
   };
   if (cur >= 0) ball(reward.ev[cur], duo ? W / 2 - 62 : W / 2, duo ? 370 : 380, duo ? 66 : 78, false);
   if (curH >= 0) ball(reward.hev[curH], W / 2 + 92, 410, 46, true);
@@ -1437,17 +1595,59 @@ function drawReward(now) {
   rr(70, 500, W - 140, 6, 3); ctx.fillStyle = '#2a2450'; ctx.fill();
   rr(70, 500, (W - 140) * k, 6, 3); ctx.fillStyle = hue; ctx.fill();
   // şarkının yıldızları
-  const lv = songLevels(s.id), bk = reward.gold ? save.ear : save.best, got = lv.reduce((a, x) => a + (bk[x.l.id] ? bk[x.l.id].stars : 0), 0);
+  if (s.full) text(tr('🎼 The whole piece · {0} parts', SERIES[s.full].parts.length), W / 2, 232, 13, MUTED, 600);
+  else if (s.series) text(tr('Part {0} of {1}', ROMAN[s.part], stickerTitle(s.series)), W / 2, 232, 13, MUTED, 600);
+  const base = s.full ? SONG[SERIES[s.full].parts[SERIES[s.full].parts.length - 1]] : s;   // eserin tamamı: son parçanın yerinden devam
+  const lv = s.full ? SERIES[s.full].parts.flatMap(songLevels) : songLevels(s.id), bk = reward.gold ? save.ear : save.best, got = lv.reduce((a, x) => a + (bk[x.l.id] ? bk[x.l.id].stars : 0), 0);
   if (reward.gold) text('👂', W / 2 - 40, 562, 15, TEXT, 600); else star(W / 2 - 40, 556, 12, GOLD); text(`${got}/${lv.length * 3}`, W / 2 - 20, 562, 16, TEXT, 700, 'left');
-  const si = SONGS.indexOf(s), next = SONGS[si + 1] && !SONGS[si + 1].earOnly ? SONGS[si + 1] : null;
-  if (reward.fresh) text(next ? `New song unlocked: ${next.title}` : 'All songs done! 🎉', W / 2, 604, 15, next ? '#8ce99a' : GOLD, 700);
+  const si = SONGS.indexOf(base), next = SONGS[si + 1] && !SONGS[si + 1].earOnly ? SONGS[si + 1] : null;
+  if (reward.fresh && (next || MAIN_SONGS.every(x => songDone(x.id)))) text(next ? tr('New song unlocked: {0}', next.title) : tr('All songs done! 🎉'), W / 2, 604, 15, next ? '#8ce99a' : GOLD, 700);
   if (t > 1.2) {
-    bigButton(W / 2 - 110, 650, 220, 60, reward.fresh && next ? 'Next ▶' : 'Map', GOLD);
+    bigButton(W / 2 - 110, 650, 220, 60, reward.fresh && next ? tr('Next ▶') : tr('Map'), GOLD);
     region(W / 2 - 110, 650, 220, 60, () => {
       playPop(); silence();
       go(() => { mapSong = reward.fresh && next ? si + 1 : si; if (reward.fresh && next) mapSlide = 1; scene = 'map'; });
     });
   }
+}
+
+// ================= ÇIKARTMA ALBÜMÜ =================
+// Gruplar (muzik.js GROUPS) alt alta; kazanılan çıkartma renkli simge, kazanılmayan gri kilit. Dokununca adı ve durumu.
+let album = null;
+function drawAlbum(now) {
+  drawSky(now, 0.6);
+  roundIcon(36, 39, 18, '‹', () => { playClick(); go(() => { scene = 'map'; }); });
+  text(tr('Stickers'), W / 2, 48, 26, TEXT, 800);
+  const all = Object.keys(MUSIC.STICKERS);
+  text(`${stickerCount()}/${all.length}`, W - 40, 46, 15, GOLD, 800, 'right');
+  const per = 7, cw = (W - 32) / per, ch = 38;
+  let y = 80;
+  MUSIC.GROUPS.forEach(gr => {
+    const ids = all.filter(id => MUSIC.STICKERS[id][1] === gr.id);
+    if (!ids.length) return;
+    const got = ids.filter(stickerDone).length;
+    text(tr(gr.title), 20, y + 12, 14, '#cfc9f2', 800, 'left');
+    text(`${got}/${ids.length}`, W - 20, y + 12, 12, got === ids.length ? GOLD : MUTED, 700, 'right');
+    y += 18;
+    ids.forEach((id, k) => {
+      const cx0 = 16 + (k % per) * cw + cw / 2, cy0 = y + Math.floor(k / per) * ch + ch / 2, ok = stickerDone(id), sel = album && album.sel === id;
+      circle(cx0, cy0 + 2, 16); ctx.fillStyle = '#0c0a1e'; ctx.fill();
+      circle(cx0, cy0, 16); ctx.fillStyle = ok ? (sel ? '#ffd43b55' : '#ffffff1f') : '#1d1838'; ctx.fill();
+      if (sel) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke(); }
+      if (ok) text(MUSIC.STICKERS[id][0], cx0, cy0 + 6, 17, TEXT, 500);
+      else text('?', cx0, cy0 + 6, 16, '#4d4778', 800);
+      region(cx0 - cw / 2, cy0 - ch / 2, cw, ch, () => { playClick(); album.sel = id; });
+    });
+    y += Math.ceil(ids.length / per) * ch + 4;
+  });
+  // seçilen çıkartma
+  const id = album && album.sel;
+  rr(20, H - 64, W - 40, 46, 23); ctx.fillStyle = '#00000066'; ctx.fill();
+  if (id) {
+    const ok = stickerDone(id), se = SERIES[id];
+    const how = ok ? tr('✓ collected') : se ? tr('finish all {0} parts', se.parts.length) : tr('finish every level of the song');
+    text(`${ok ? MUSIC.STICKERS[id][0] + ' ' : '🔒 '}${stickerTitle(id)} · ${how}`, W / 2, H - 35, 14, ok ? GOLD : MUTED, 700);
+  } else text(tr('Finish a song to collect its sticker'), W / 2, H - 35, 14, MUTED, 600);
 }
 
 // ---------- Girdi ----------
@@ -1473,10 +1673,14 @@ function frame(now) {
   else if (scene === 'map') drawMap(now);
   else if (scene === 'game') drawGame(now, dt);
   else if (scene === 'reward') drawReward(now);
+  else if (scene === 'album') drawAlbum(now);
+  else if (scene === 'settings') drawSettings(now);
+  else if (scene === 'login') drawLogin(now);
   if (scene !== 'reward' && scene !== 'game') drawParts(dt);
   drawFade(now);
   requestAnimationFrame(frame);
 }
 window.__sn = { startLevel, tapCell, startRun, get scene() { return scene; }, get win() { return win; }, get mode() { return mode; }, get preview() { return pv; }, get save() { return save; }, get mirrors() { return mirrors; }, go, startReward, setEar(v) { earMode = !!v; }, setHear(v) { hearOn = !!v; }, useHint, useSolve, get hinted() { return hinted; } };
 resize();
-requestAnimationFrame(frame);
+// döngü bütün betikler (menu.js dahil) yüklenince başlar
+if (document.readyState === 'complete') requestAnimationFrame(frame); else window.addEventListener('load', () => requestAnimationFrame(frame));

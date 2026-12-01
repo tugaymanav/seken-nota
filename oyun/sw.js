@@ -4,7 +4,7 @@
 const CACHE = 'seken-nota-v1';
 const DOSYALAR = [
   './', 'index.html', 'manifest.webmanifest',
-  '../izgara/core.js', 'haritalar.js', 'bolumler.js', 'cozumler.js', 'oyun.js',
+  '../izgara/core.js', 'dil.js', 'dil-metin.js', 'dil-tr.js', 'haritalar.js', 'bolumler.js', 'cozumler.js', 'muzik.js', 'oyun.js', 'menu.js',
   'ikon/ikon-180.png', 'ikon/ikon-192.png', 'ikon/ikon-512.png',
 ];
 

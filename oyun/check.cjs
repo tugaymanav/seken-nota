@@ -15,7 +15,7 @@ for (const lv of LEVELS) {
   const fixed = lv.map.join('').replace(/[^/\\]/g, '').length;
   const decoys = [...lv.map.join('')].filter(ch => SN.NOTES[ch]).length - lv.notes.length;
   if (!three.length) bad++;
-  out[lv.id] = three.length ? three[0].mirrors : null;
+  out[lv.id] = three.length ? (three[0].btn ? { ...three[0].mirrors, btn: three[0].btn } : three[0].mirrors) : null;
   if (!process.argv.includes('--json'))
     console.log(`${lv.id.padEnd(7)} ${g.rows}x${g.cols} · ${String(lv.notes.length).padStart(2)} nota${lv.fast ? ' ⚡' : '  '} · ayna ${lv.mirrors} par ${lv.par} · duvar ${walls} sabit ${fixed} fazla-nota ~${decoys} · 3★ çözüm ${three.length}${three.length ? '' : '  <-- YOK'}`);
 }

@@ -26,7 +26,7 @@ for (const lv of LEVELS) {
   const t0 = Date.now();
   const three = solveLevel(lv).filter(s => s.stars === 3).sort((a, b) => a.used - b.used);
   if (!three.length) { console.log(`${lv.id}: 3★ çözüm YOK`); bad++; delete sols[lv.id]; continue; }
-  sols[lv.id] = three[0].mirrors;
+  sols[lv.id] = three[0].btn ? { ...three[0].mirrors, btn: three[0].btn } : three[0].mirrors;   // düğmeli düette düğmenin karesi de
   console.log(`${lv.id}: ${Object.keys(three[0].mirrors).length} ayna · ${Date.now() - t0} ms`);
   write();
 }

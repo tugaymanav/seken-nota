@@ -52,7 +52,7 @@ async function shot(name) {
   const report = { yukleme: errors.slice() };
   console.log(`Yükleme: ${errors.length ? errors.length + ' HATA\n  ' + errors.join('\n  ') : 'hatasız'}`);
   // temiz kayıt: tüm bölümler açık olsun diye ilerleme yerine kilit atlanır
-  await ev(`localStorage.clear(); save = { best: {}, layouts: {}, tries: {}, assisted: {} }; true`);
+  await ev(`localStorage.clear(); save = { best: {}, layouts: {}, tries: {}, assisted: {}, ear: {} }; true`);
 
   // ---- enstrümanlar: çevrimdışı işle, tepe ve RMS ölç ----
   const ins = await ev(`(async () => {
@@ -120,7 +120,7 @@ async function shot(name) {
           startLevel(i); intro = null;
           const m = sols[l.id];
           if (!m) { out.push({ id: l.id, i, err: 'çözüm yok' }); return; }
-          mirrors = { ...m }; refresh();
+          applySol(m);
           const ok = pvs.every(r => r.outcome === 'ok');
           const rh = rhythmAll(pvs);
           drawGame(performance.now(), 0.016);                    // çizim hata vermemeli
@@ -141,7 +141,7 @@ async function shot(name) {
   if (play && solFile) {
     const sols = JSON.parse(fs.readFileSync(solFile, 'utf8'));
     for (const id of play.split(',')) {
-      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null; mirrors = ${JSON.stringify(sols[id])}; refresh(); startRun(); return { i, end: run.end }; })()`);
+      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); earMode = false; startLevel(i); intro = null; applySol(${JSON.stringify(sols[id])}); startRun(); return { i, end: run.end }; })()`);
       await sleep(r.end * 1000 + 1500);
       const w = await ev(`win ? { stars: win.stars, st: win.st } : { banner: banner && banner.msg, mode }`);
       console.log(`Oynatma ${r.i + 1} ${id}: ${w.stars ? w.stars + '★' : 'KAZANILMADI ' + JSON.stringify(w)}`);
@@ -154,7 +154,7 @@ async function shot(name) {
   if (mid && solFile) {
     const sols = JSON.parse(fs.readFileSync(solFile, 'utf8'));
     for (const id of mid.split(',')) {
-      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); startLevel(i); intro = null; mirrors = ${JSON.stringify(sols[id])}; refresh(); startRun(); return { end: run.end }; })()`);
+      const r = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); earMode = false; startLevel(i); intro = null; applySol(${JSON.stringify(sols[id])}); startRun(); return { end: run.end }; })()`);
       let prev = 0;
       for (const f of [0.25, 0.5, 0.75]) { await sleep((r.end * f - prev) * 1000); prev = r.end * f; await shot(`ara-${id}-${Math.round(f * 100)}`); }
       await sleep((r.end - prev) * 1000 + 1200);
@@ -186,7 +186,7 @@ async function shot(name) {
       await sleep(400); await shot(`kulak-2-${id}-bos`);
       const heard = await ev(`(() => { __sn.setHear(true); let n = null; for (let r = 0; r < G.rows && !n; r++) for (let c = 0; c < G.cols && !n; c++) if (G.cells[r][c].note) { tapCell(r, c); n = { r, c, m: Object.keys(mirrors).length }; } return n; })()`);
       await sleep(150); await shot(`kulak-3-${id}-dinle`);
-      await ev(`__sn.setHear(false); mirrors = ${JSON.stringify(sols[id])}; refresh(); true`);
+      await ev(`__sn.setHear(false); applySol(${JSON.stringify(sols[id])}); true`);
       await sleep(300); await shot(`kulak-4-${id}-cozum`);
       const end = await ev(`(() => { startRun(); return run.end; })()`);
       await sleep(end * 1000 + 1800); await shot(`kulak-5-${id}-kazanma`);
@@ -211,7 +211,7 @@ async function shot(name) {
         let cell = null; for (let r = 0; r < G.rows && !cell; r++) for (let c = 0; c < G.cols && !cell; c++) if (G.cells[r][c].note) cell = [r, c];
         for (let k = 0; k < h0 + 1; k++) tapCell(cell[0], cell[1]); return { h0, left: hearsLeft, banner: banner && banner.msg, earMode }; })()`);
       if (id === 'ek-1') { await sleep(200); await shot('kulak-10-ek-1'); }
-      await ev(`__sn.setHear(false); mirrors = ${JSON.stringify(sols[id])}; refresh(); true`);
+      await ev(`__sn.setHear(false); applySol(${JSON.stringify(sols[id])}); true`);
       const end = await ev(`(() => { startRun(); return run.end; })()`);
       await sleep(end * 1000 + 1500);
       const s = await ev(`({ ear: save.ear['${id}'], best: save.best['${id}'], win: !!win })`);
@@ -277,7 +277,7 @@ async function shot(name) {
       const ok = await ev(`(() => { const i = LEVELS.findIndex(l => l.id === '${id}'); if (i < 0) return false; startLevel(i); return true; })()`);
       if (!ok) continue;
       await sleep(700); await shot(`tanitim-${id}`);
-      await ev(`intro = null; mirrors = ${JSON.stringify(sols[id] || {})}; refresh(); true`);
+      await ev(`intro = null; applySol(${JSON.stringify(sols[id] || {})}); true`);
       await sleep(300); await shot(`bolum-${id}`);
     }
     for (const sid of (arg('--haritalar') || 'star,elise,green').split(',')) {

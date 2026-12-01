@@ -117,6 +117,7 @@ function buildMulti(lv, spec, palette, rng) {
     const p = lv.parts[b];
     let T = [L0[0] + Math.floor(rng() * (L0[1] - L0[0] + 1))];
     if (spec.prism && b) T = [walks[0].T[0] + p.delay];   // giriş vuruşu beyazın ilk notasına göre sabit
+    else if (b && T[0] > walks[0].T[0] + p.delay) return null;   // düğme: altın top beyazdan önce kalkamaz
     for (let i = 1; i < p.notes.length; i++) T.push(T[i - 1] + p.beats[i - 1]);
     const tr = spec.turnsEach || [1, 3];
     const want = tr[0] + Math.floor(rng() * (tr[1] - tr[0] + 1));
@@ -292,6 +293,7 @@ function evaluate(lv, cand) {
     const bpm = test.bpm ? SN.bestBpm(v.lv, res) : test.tempo;
     if (bpm === null || !SN.rhythm(v.lv, res, bpm).ok) return null;
   }
+  if (vs[1] && vs[1].trig && !SN.buttonFor(test, all[0], all[1])) return null;   // düğme konabilecek kare olmalı
   const target = lv.gen.par;
   if (lv.gen.quick && target) {
     // Hızlı mod: yalnızca "hedef ayna sayısıyla tek çözüm var mı" sorulur. Arama hedefle sınırlı
